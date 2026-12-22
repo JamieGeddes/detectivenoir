@@ -1,5 +1,5 @@
 extends Node
-## Test runner. Args after --: logic | reach LEVEL | play | resume | controls
+## Test runner. Args after --: logic | reach LEVEL | play | resume | controls | saves
 var fails := 0
 var checks := 0
 
@@ -21,6 +21,7 @@ func _ready() -> void:
 		"play": await play()
 		"resume": await resume()
 		"controls": await controls()
+		"saves": await saves()
 	print("RESULT %s: %d checks, %d failed" % [" ".join(a), checks, fails])
 	Engine.time_scale = 1.0
 	get_tree().quit(1 if fails else 0)
@@ -314,33 +315,6 @@ func resume() -> void:
 	ok(main.level.id == "office", "door stays shut until the telegram is read")
 	await do("P_telegram"); await do("P_exit_door")
 	ok(main.level.id == "street", "door opens with telegram and torch")
-	# "New case" asks first, but only when there is a saved case to lose.
-	var started := [0]
-	var begin := func(): started[0] += 1
-	var click := func(text: String):
-		for b in main.ui.modal.find_children("*", "Button", true, false):
-			if b.text == text:
-				b.pressed.emit()
-				return
-		ok(false, "button on screen: " + text)
-	main.ui.title(begin, begin, true)
-	click.call("New case")
-	await frames(3)
-	ok(started[0] == 0, "new case waits for an answer when there is a save")
-	ok(get_viewport().gui_get_focus_owner().text == "Keep my saved case", "the safe answer is selected")
-	for down in [true, false]:
-		var esc := InputEventKey.new()
-		esc.keycode = KEY_ESCAPE
-		esc.pressed = down
-		Input.parse_input_event(esc)
-		await frames(3)
-	ok(started[0] == 0, "Esc does not start a new case")
-	click.call("New case")
-	click.call("Start a new case")
-	ok(started[0] == 1, "saying yes starts it")
-	main.ui.title(begin, begin, false)
-	click.call("New case")
-	ok(started[0] == 2, "no question when there is nothing to lose")
 	# Continue from the title screen: the goal on screen must match the case.
 	var saved := _saved()
 	main.show_title()
@@ -461,6 +435,89 @@ func press(button: int, pad := false) -> void:
 		e.pressed = down
 		Input.parse_input_event(e)
 		await frames(3)
+
+## The title screen and case files, using a folder of their own so real saves are never touched.
+func saves() -> void:
+	Engine.time_scale = 8.0
+	main = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await frames(5)
+	Game.folder = "user://test_saves/"
+	DirAccess.make_dir_recursive_absolute(Game.folder)
+	for n in range(1, Game.MAX_CASES + 1):
+		Game.delete_case(n)
+	Game.persist = true
+	var started := [0]
+	var played := [0]
+	var begin := func(): started[0] += 1
+	var play_slot := func(n: int): played[0] = n
+	var has := func(text: String): return main.ui.modal.find_children("*", "Button", true, false).any(func(b): return b.text.begins_with(text))
+	var click := func(text: String):
+		for b in main.ui.modal.find_children("*", "Button", true, false):
+			if b.text.begins_with(text):
+				b.pressed.emit()
+				return
+		ok(false, "button on screen: " + text)
+	main.ui.title(begin, play_slot)
+	ok(not has.call("Continue") and not has.call("Case files"), "nothing to continue without a save")
+	click.call("New case")
+	ok(started[0] == 1, "first case starts straight away")
+	# Two cases side by side.
+	for n in [1, 2]:
+		Game.reset()
+		Game.slot = Game.free_slot()
+		ok(Game.slot == n, "case %d gets its own slot" % n)
+		Game.level = ["office", "street"][n - 1]
+		Game.save_game()
+	Game.add_clue("watch")
+	ok(Game.load_game(1) and Game.level == "office" and Game.clues.is_empty(), "case 1 is untouched by case 2")
+	ok(Game.load_game(2) and Game.level == "street" and "watch" in Game.clues, "case 2 loads its own progress")
+	ok(Game.slot == 2, "loading a case saves back to the same slot")
+	# A save from before there were several, which has no time in it.
+	Game._write(Game._path(1), {"flags": {}, "clues": [], "level": "office"})
+	ok(FileAccess.file_exists(Game.folder + "case.json") and Game.cases()[1].saved > 0, "the original save file is case 1")
+	Game.save_game()
+	main.ui.title(begin, play_slot)
+	click.call("Continue case 2")
+	ok(played[0] == 2, "continue picks the latest case")
+	click.call("New case")
+	ok(started[0] == 2, "new case needs no warning when there is room")
+	click.call("Case files")
+	click.call("Case 1:")
+	ok(played[0] == 1, "an older case can be chosen")
+	# Full: a new case has to wait until one is deleted.
+	for n in range(3, Game.MAX_CASES + 1):
+		Game.slot = n
+		Game.save_game()
+	ok(Game.free_slot() == 0, "all slots taken")
+	main.ui.title(begin, play_slot)
+	click.call("New case")
+	ok(started[0] == 2 and has.call("Case 6:"), "new case shows the files when they are full")
+	click.call("Delete")
+	await frames(3)
+	ok(get_viewport().gui_get_focus_owner().text == "Keep this case", "the safe answer is selected")
+	await press(KEY_ESCAPE)
+	ok(Game.cases().size() == Game.MAX_CASES and has.call("Case 1:"), "Esc keeps the case")
+	click.call("Delete")
+	click.call("Delete it")
+	ok(not Game.cases().has(1) and Game.cases().size() == Game.MAX_CASES - 1, "only the chosen case is deleted")
+	click.call("Back")
+	click.call("New case")
+	ok(started[0] == 3 and Game.free_slot() == 1, "the freed slot can be used")
+	# The real thing: a new case through the game itself leaves the others alone.
+	var before := Game.cases()
+	_helper()
+	await main.new_case()
+	ok(Game.slot == 1 and Game.cases()[1].level == "office", "a new case is saved in the free slot")
+	for n in before:
+		ok(Game.cases()[n] == before[n], "case %d is unchanged by a new case" % n)
+	main.show_title()
+	await main.continue_case(2)
+	ok(main.level.id == "street" and Game.slot == 2, "switching to another case works")
+	for n in range(1, Game.MAX_CASES + 1):
+		Game.delete_case(n)
+	DirAccess.remove_absolute(Game.folder)
+	Game.persist = false
 
 func _saved() -> Dictionary:
 	return JSON.parse_string(JSON.stringify(Game.snapshot()))

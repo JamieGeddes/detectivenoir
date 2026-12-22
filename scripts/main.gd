@@ -48,6 +48,8 @@ func show_title() -> void:
 
 
 func new_case() -> void:
+	if Game.persist and Game.free_slot() == 0:
+		return # The title screen asks the player to delete a case first.
 	if not _starting: # A double click must not start the case twice.
 		_starting = true
 		await _begin()
@@ -55,6 +57,7 @@ func new_case() -> void:
 
 func _begin() -> void:
 	Game.reset()
+	Game.slot = Game.free_slot()
 	await ui.fade(true)
 	ui.close()
 	Sfx.scene("theme", "rain_in", -16.0)
@@ -69,14 +72,14 @@ func _begin() -> void:
 	await go("office")
 
 
-func continue_case() -> void:
+func continue_case(slot: int) -> void:
 	if _starting:
 		return
 	_starting = true
-	if Game.load_game():
+	if Game.load_game(slot):
 		await go(Game.level)
 	else:
-		await _begin()
+		show_title()
 
 
 # ---------- locations ----------

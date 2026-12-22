@@ -18,6 +18,8 @@ New Albery, 1947. A famous sapphire vanishes from the Meridian Theatre during a 
 | Hint | H | D-pad up |
 | Run | Shift | Left stick click |
 
+The game saves as you play and keeps up to six cases. Switch between them, or delete one, under Case files on the title screen.
+
 Settings include black and white film mode, larger text, camera sway and three graphics levels.
 
 ## Layout

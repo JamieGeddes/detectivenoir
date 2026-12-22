@@ -4,7 +4,7 @@ extends Node
 signal changed
 signal clue_added(id: String)
 
-const SAVE := "user://case.json"
+const MAX_CASES := 6
 const CONFIG := "user://settings.json"
 var flags := {}
 var clues: Array = []
@@ -15,6 +15,8 @@ var hint_level := 0
 var level := "office"
 var settings := {"sensitivity": 1.0, "volume": 0.8, "music": 0.7, "bob": true, "noir": false, "quality": 1, "fullscreen": false, "big_text": false}
 var persist := true
+var folder := "user://"
+var slot := 1 ## Which saved case is being played.
 
 
 func _ready() -> void:
@@ -143,22 +145,62 @@ func reset() -> void:
 	level = "office"
 
 
-func has_save() -> bool:
-	return FileAccess.file_exists(SAVE)
+## Case 1 keeps the name used when there was only one save.
+func _path(n: int) -> String:
+	return folder + ("case.json" if n == 1 else "case_%d.json" % n)
+
+
+## Every saved case that can be played, by slot number.
+func cases() -> Dictionary:
+	var all := {}
+	for n in range(1, MAX_CASES + 1):
+		var d = _read(_path(n))
+		if d is Dictionary and Levels.DATA.has(d.get("level", "office")):
+			if not d.has("saved"):
+				d.saved = FileAccess.get_modified_time(_path(n))
+			all[n] = d
+	return all
+
+
+## The slot played most recently, or 0 if there are none.
+func latest_case(all: Dictionary) -> int:
+	var best := 0
+	for n in all:
+		if best == 0 or all[n].saved > all[best].saved:
+			best = n
+	return best
+
+
+## The first unused slot, or 0 if they are all taken.
+func free_slot() -> int:
+	var all := cases()
+	for n in range(1, MAX_CASES + 1):
+		if not all.has(n):
+			return n
+	return 0
+
+
+func delete_case(n: int) -> void:
+	DirAccess.remove_absolute(_path(n))
 
 
 func save_game() -> void:
 	if persist:
-		_write(SAVE, snapshot())
+		var d := snapshot()
+		d.saved = Time.get_unix_time_from_system()
+		_write(_path(slot), d)
 
 
 func snapshot() -> Dictionary:
 	return {"flags": flags, "clues": clues, "cats": cats, "hints": hints_used, "mistakes": mistakes, "level": level}
 
 
-func load_game() -> bool:
-	var d = _read(SAVE)
-	return d is Dictionary and restore(d)
+func load_game(n: int) -> bool:
+	var d = _read(_path(n))
+	if d is Dictionary and restore(d):
+		slot = n
+		return true
+	return false
 
 
 func restore(d: Dictionary) -> bool:
