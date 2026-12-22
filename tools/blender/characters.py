@@ -114,7 +114,7 @@ def head(name, f, extra, z):
         shell(f, lambda d: 0, "skin", col)
         for s in (-1, 1):
             ex, ey, ez = E[(s + 1) // 2]
-            sphere(ER, (ex, ey, ez), "c_e9e4da_12_0", seg=28); sphere(.0102, (ex - s * .001, ey - ER + .0042, ez), "c_" + f["iris"] + "_10_0", (1, .5, 1), 24); sphere(.0056, (ex - s * .001, ey - ER + .0013, ez), "c_050506_5_0", (1, .4, 1), 18); sphere(.0019, (ex + .0032, ey - ER - .0002, ez + .0042), "em_white", seg=8)
+            sphere(ER, (ex, ey, ez), "c_e9e4da_12_0", seg=28); sphere(.0102, (ex - s * .001, ey - ER + .0042, ez), "c_" + f["iris"] + "_10_0", (1, .5, 1), 24); sphere(.0056, (ex - s * .001, ey - ER + .0004, ez), "c_050506_5_0", (1, .3, 1), 28); sphere(.0019, (ex + .0032, ey - ER - .0006, ez + .0042), "em_white", (1, .2, 1), 14)
             for a0, a1, m in ((f.get("lidup", 26), 88, "u"), (-88, -42, "l")):   # lids
                 def lid(u, v, a0=a0, a1=a1): b, a = math.radians(a0 + (a1 - a0) * v), math.radians(-88 + 176 * u); r = ER + .0012; return (ex + r * sin(a) * cos(b), ey - r * cos(a) * cos(b), ez + r * sin(b))
                 ob = grid(lid, 14, 6, "c_" + f.get("lid", f["skin"]) + "_55_0", angle=180)
@@ -123,7 +123,12 @@ def head(name, f, extra, z):
             loft([ellipse(0, 0, q, a, b, 18) for q, a, b in ((0, .008, .014), (.006, .012, .02), (.01, .0125, .021), (.012, .009, .016), (.009, .005, .01))], "c_" + f["skin"] + "_55_0", loc=(s * .073, .004, .002), rot=(0, s * 72, 0), angle=180)
         extra(f)
     with group(name + "_lids", (0, 0, 0)) as LD:
-        for ex, ey, ez in E: sphere(ER + .0016, (ex, ey, ez), "c_" + f.get("lid", f["skin"]) + "_55_0", seg=20)
+        for s, (ex, ey, ez) in zip((-1, 1), E):
+            R = ER + .0021; sphere(R, (ex, ey, ez), "c_" + f.get("lid", f["skin"]) + "_55_0", seg=40)
+            def lash(t):   # the open eye's lash line, brought forward to lie on the closed lid
+                x, z = -.0185 + .038 * t, .0065 + .0032 * sin(pi * t) + (.002 * t if f.get("lashes") else 0)
+                return (ex + s * x, ey - max(math.sqrt(max(0, R * R - x * x - z * z)), .0202 * cos(math.radians(-68 + 136 * t)) * .92 - .0004), ez + z)
+            tube([lash(k / 12) for k in range(13)], .0013 if f.get("lashes") else .0007, "c_140c08_60_0", 6)
     LD.ob.parent = H.ob; mouth(name, f).parent = H.ob
 
 
