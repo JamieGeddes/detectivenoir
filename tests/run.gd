@@ -1,5 +1,5 @@
 extends Node
-## Test runner. Args after --: logic | reach LEVEL | play | resume
+## Test runner. Args after --: logic | reach LEVEL | play | resume | controls
 var fails := 0
 var checks := 0
 
@@ -20,6 +20,7 @@ func _ready() -> void:
 		"reach": await reach(a[1])
 		"play": await play()
 		"resume": await resume()
+		"controls": await controls()
 	print("RESULT %s: %d checks, %d failed" % [" ".join(a), checks, fails])
 	Engine.time_scale = 1.0
 	get_tree().quit(1 if fails else 0)
@@ -334,6 +335,96 @@ func resume() -> void:
 	ok(at_safe[0].get("clues", ["policy"]).count("policy") == 0, "saved before the papers were read")
 	Game.restore(at_safe[0])
 	ok(Game.check("clue:policy & clue:notice"), "papers from the safe are not lost")
+
+## Real key and gamepad presses in the menus.
+func controls() -> void:
+	Engine.time_scale = 8.0
+	main = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await frames(5)
+	var owner_of := func(): return get_viewport().gui_get_focus_owner()
+	# Double click on "New case".
+	main.ui.child_entered_tree.connect(func(c): if c.find_children("*", "Label", true, false).any(func(l): return l.text.begins_with("Click or press E")): _intros += 1)
+	main.new_case()
+	main.new_case()
+	_helper()
+	await until(func(): return not main.busy)
+	await frames(200)
+	ok(_intros == 1, "a double click starts the case once, not %d times" % _intros)
+	main.ui.close()
+	# Gamepad in the settings.
+	var closed := [0]
+	main.hold()
+	main.ui.settings(func(): closed[0] += 1)
+	await frames(3)
+	var first = owner_of.call()
+	ok(first is HSlider, "settings open with something selected")
+	await press(JOY_BUTTON_DPAD_DOWN, true)
+	ok(owner_of.call() != null and owner_of.call() != first, "gamepad moves through the settings")
+	await press(JOY_BUTTON_B, true)
+	ok(closed[0] == 1, "B leaves the settings")
+	main.ui.close()
+	main.resume()
+	# Notebook.
+	await press(KEY_TAB)
+	ok(main.busy and owner_of.call() is Button, "notebook opens with something selected")
+	await press(KEY_TAB)
+	ok(not main.busy, "Tab closes the notebook while a button is selected")
+	await press(JOY_BUTTON_BACK, true)
+	ok(main.busy, "notebook opens from the gamepad")
+	await press(KEY_ESCAPE)
+	ok(not main.busy and main.ui.modal == null, "Esc closes the notebook")
+	# Pause menu, and settings inside it.
+	await press(KEY_ESCAPE)
+	ok(main.busy, "Esc pauses")
+	await press(KEY_ESCAPE)
+	ok(not main.busy, "Esc again carries on")
+	await press(KEY_ESCAPE)
+	for b in main.ui.modal.find_children("*", "Button", true, false):
+		if b.text == "Settings":
+			b.pressed.emit()
+	await frames(3)
+	await press(KEY_ESCAPE)
+	ok(main.busy and main.ui.modal.find_children("*", "Button", true, false).any(func(b): return b.text == "Back to the case"), "Esc in the settings goes back to the pause menu")
+	await press(KEY_ESCAPE)
+	ok(not main.busy, "and Esc again carries on")
+	await press(JOY_BUTTON_START, true)
+	ok(main.busy, "Start pauses")
+	await press(JOY_BUTTON_A, true)
+	ok(not main.busy, "A presses the selected button")
+	# Larger text reaches text that is already on screen, and goes back.
+	var size := func(): return main.ui._sub.get_theme_font_size("font_size")
+	Game.settings.big_text = false
+	main.ui.apply()
+	var small: int = size.call()
+	Game.settings.big_text = true
+	main.ui.apply()
+	ok(size.call() > small, "larger text resizes subtitles at once")
+	Game.settings.big_text = false
+	main.ui.apply()
+	ok(size.call() == small, "and back again")
+	# Detective's Eye and torch are off on the title screen.
+	Game.set_flag("torch")
+	main.set_eye(true)
+	main.player.torch.visible = true
+	main.show_title()
+	ok(not main.eye and not main.player.torch.visible, "title screen starts with the eye and torch off")
+
+var _intros := 0
+
+func press(button: int, pad := false) -> void:
+	for down in [true, false]:
+		var e: InputEvent
+		if pad:
+			e = InputEventJoypadButton.new()
+			e.button_index = button
+		else:
+			e = InputEventKey.new()
+			e.keycode = button
+			e.physical_keycode = button
+		e.pressed = down
+		Input.parse_input_event(e)
+		await frames(3)
 
 func _saved() -> Dictionary:
 	return JSON.parse_string(JSON.stringify(Game.snapshot()))

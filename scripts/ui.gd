@@ -8,6 +8,8 @@ signal picked(i: int)
 var hud := Control.new()
 var post: ShaderMaterial
 var modal: Control
+var _back := Callable() ## What Esc, or B on a gamepad, does on the open screen.
+var _book := false
 var _prompt := Kit.label("", 27)
 var _goal := Kit.label("", 23, Kit.CREAM)
 var _sub := Kit.label("", 28)
@@ -116,12 +118,28 @@ func open(c: Control) -> void:
 	c.theme = Kit.theme()
 	add_child(c)
 	hud.visible = false
+	_focus_first.call_deferred(c)
+
+
+## Keyboard and gamepad players need something selected to move from.
+func _focus_first(c: Variant) -> void:
+	if not is_instance_valid(c) or c != modal:
+		return
+	var now := get_viewport().gui_get_focus_owner()
+	if now and c.is_ancestor_of(now):
+		return
+	for n: Control in c.find_children("*", "Control", true, false):
+		if n.focus_mode == Control.FOCUS_ALL and (n is BaseButton or n is Slider):
+			n.grab_focus()
+			return
 
 
 func close() -> void:
 	if modal and is_instance_valid(modal):
 		modal.queue_free()
 	modal = null
+	_back = Callable()
+	_book = false
 	hud.visible = true
 
 
@@ -203,6 +221,11 @@ func choose(d: Dictionary, options: Array) -> int:
 
 
 func _input(e: InputEvent) -> void:
+	# Handled here, before the focused button can take Tab to mean "next".
+	if _back.is_valid() and (e.is_action_pressed("ui_cancel") or e.is_action_pressed("pause") or (_book and e.is_action_pressed("book"))):
+		get_viewport().set_input_as_handled()
+		_back.call()
+		return
 	var press: bool = e.is_action_pressed("use") or e.is_action_pressed("ui_accept") or (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT)
 	if press:
 		if _typing:
@@ -246,6 +269,8 @@ func notebook(on_close: Callable) -> void:
 	col.add_child(page)
 	c.add_child(Kit.centred(panel))
 	open(c)
+	_back = on_close
+	_book = true
 	_page_clues(page)
 
 
@@ -399,6 +424,7 @@ func pause_menu(on_resume: Callable, on_title: Callable) -> void:
 	m.add_child(Kit.button("Save and return to title", on_title, 26))
 	c.add_child(Kit.centred(panel))
 	open(c)
+	_back = on_resume
 	m.get_child(2).grab_focus.call_deferred()
 
 
@@ -428,13 +454,14 @@ func settings(back: Callable) -> void:
 	for s in [["Black and white film mode", "noir"], ["Larger text", "big_text"], ["Walking camera sway", "bob"], ["Full screen", "fullscreen"]]:
 		var cb := CheckButton.new()
 		cb.text = s[0]
-		cb.add_theme_font_size_override("font_size", 25)
+		Kit.sized(cb, 25)
 		cb.button_pressed = Game.settings[s[1]]
 		cb.toggled.connect(func(v):
 			Game.settings[s[1]] = v
 			apply())
 		m.add_child(cb)
 	var q := OptionButton.new()
+	Kit.sized(q, 24)
 	for n in ["Graphics: fast", "Graphics: balanced", "Graphics: best"]:
 		q.add_item(n)
 	q.selected = Game.settings.quality
@@ -442,15 +469,18 @@ func settings(back: Callable) -> void:
 		Game.settings.quality = i
 		apply())
 	m.add_child(q)
-	m.add_child(Kit.button("Done", func():
+	var done := func():
 		Game.save_settings()
-		back.call(), 26))
+		back.call()
+	m.add_child(Kit.button("Done", done, 26))
 	c.add_child(Kit.centred(panel))
 	open(c)
+	_back = done
 
 
 func apply() -> void:
 	Sfx.apply()
+	Kit.rescale(self)
 	post.set_shader_parameter("noir", 1.0 if Game.settings.noir else 0.0)
 	post.set_shader_parameter("keep_gold", 0.0 if Game.settings.noir else 1.0)
 	var vp := get_tree().root

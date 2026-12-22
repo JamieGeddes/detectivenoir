@@ -8,6 +8,7 @@ var level: Level
 var busy := true
 var playing := false
 var eye := false
+var _starting := false
 var _cut := Camera3D.new()
 var _title_t := 0.0
 var _eye_amount := 0.0
@@ -32,7 +33,10 @@ func _ready() -> void:
 func show_title() -> void:
 	playing = false
 	busy = true
+	_starting = false
 	player.enabled = false
+	player.torch.visible = false
+	set_eye(false)
 	Game.reset()
 	Game.flags["power"] = true
 	_load_level("street")
@@ -44,6 +48,12 @@ func show_title() -> void:
 
 
 func new_case() -> void:
+	if not _starting: # A double click must not start the case twice.
+		_starting = true
+		await _begin()
+
+
+func _begin() -> void:
 	Game.reset()
 	await ui.fade(true)
 	ui.close()
@@ -60,10 +70,13 @@ func new_case() -> void:
 
 
 func continue_case() -> void:
+	if _starting:
+		return
+	_starting = true
 	if Game.load_game():
 		await go(Game.level)
 	else:
-		new_case()
+		await _begin()
 
 
 # ---------- locations ----------
@@ -142,9 +155,6 @@ func _unhandled_input(e: InputEvent) -> void:
 		if e.is_action_pressed("hint") and ui.modal is Puzzle and not ui.modal.done:
 			ui.modal.say("Hunch:  " + _hint())
 			Sfx.play("hint", 1.0, -8.0)
-		elif e.is_action_pressed("book") and ui.modal and ui.modal.has_meta("book"):
-			ui.close()
-			resume()
 		return
 	if e.is_action_pressed("use") or (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT):
 		if player.target:
@@ -162,7 +172,6 @@ func _unhandled_input(e: InputEvent) -> void:
 		ui.notebook(func():
 			ui.close()
 			resume())
-		ui.modal.set_meta("book", true)
 	elif e.is_action_pressed("pause"):
 		hold()
 		ui.pause_menu(func():

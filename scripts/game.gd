@@ -51,6 +51,11 @@ func _keys() -> void:
 	var rmb := InputEventMouseButton.new()
 	rmb.button_index = MOUSE_BUTTON_RIGHT
 	InputMap.action_add_event("eye", rmb)
+	# Godot's own menu actions have no gamepad buttons for these two.
+	for m in [["ui_accept", JOY_BUTTON_A], ["ui_cancel", JOY_BUTTON_B]]:
+		var b := InputEventJoypadButton.new()
+		b.button_index = m[1]
+		InputMap.action_add_event(m[0], b)
 
 
 func flag(f: String) -> bool:

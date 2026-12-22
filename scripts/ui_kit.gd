@@ -50,10 +50,22 @@ static func theme() -> Theme:
 	return t
 
 
+## Set a font size that follows the "Larger text" setting.
+static func sized(c: Control, size: int) -> void:
+	c.set_meta("font_size", size)
+	c.add_theme_font_size_override("font_size", int(size * scale()))
+
+
+static func rescale(root: Node) -> void:
+	for c: Control in root.find_children("*", "Control", true, false):
+		if c.has_meta("font_size"):
+			sized(c, c.get_meta("font_size"))
+
+
 static func label(s: String, size := 24, color := CREAM, f := "") -> Label:
 	var l := Label.new()
 	l.text = s
-	l.add_theme_font_size_override("font_size", int(size * scale()))
+	sized(l, size)
 	l.add_theme_color_override("font_color", color)
 	if f != "":
 		l.add_theme_font_override("font", font(f))
@@ -70,7 +82,7 @@ static func wrap(l: Label, width: float) -> Label:
 static func button(s: String, fn: Callable, size := 24) -> Button:
 	var b := Button.new()
 	b.text = s
-	b.add_theme_font_size_override("font_size", int(size * scale()))
+	sized(b, size)
 	b.pressed.connect(func():
 		Sfx.play("click", 1.0, -8.0)
 		fn.call())
