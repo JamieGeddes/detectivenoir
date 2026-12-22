@@ -38,6 +38,11 @@ func logic() -> void:
 		if Story.CLUES[id].has("model"):
 			ok(items.find_child(Story.CLUES[id].model, true, false) != null, "3D model for " + id)
 	items.free()
+	var cast: Node = load("res://assets/models/characters.glb").instantiate()
+	for who in Story.SUSPECTS:
+		var m := cast.find_child(who + "_mouth", true, false) as MeshInstance3D
+		ok(m != null and m.find_blend_shape_by_name("open") == 0, "mouth can open: " + who)
+	cast.free()
 	var clue_spots := {}
 	for l in Levels.DATA:
 		ok(ResourceLoader.exists("res://assets/models/%s.glb" % l), "model for " + l)

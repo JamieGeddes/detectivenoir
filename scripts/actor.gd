@@ -8,7 +8,7 @@ var talking := false
 var watch: Node3D
 var _head: Node3D
 var _lids: Node3D
-var _mouth: Node3D
+var _mouth: MeshInstance3D
 var _body: Node3D
 var _blink := 2.0
 var _t := randf() * 9.0
@@ -60,7 +60,7 @@ func _process(dt: float) -> void:
 	if _blink < 0.0:
 		_blink = randf_range(1.8, 5.0)
 	var open := absf(sin(_t * 11.0)) * (0.6 + 0.4 * sin(_t * 5.3)) if talking else 0.0
-	_mouth.scale = _mouth.scale.lerp(Vector3(1.0 - open * 0.25, 0.1 + open * 0.95, 1.0), 0.4)
+	_mouth.set_blend_shape_value(0, lerpf(_mouth.get_blend_shape_value(0), open, 0.4))
 	var yaw := sin(_t * 0.4) * 0.12
 	var pitch := sin(_t * 0.63) * 0.02
 	if watch:
