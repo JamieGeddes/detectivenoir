@@ -64,10 +64,12 @@ func set_flag(f: String) -> void:
 		_progress(before)
 
 
-## Condition language: "" always, "clue:x" known clue, "!x" not x, anything else a flag.
+## Condition language: "" always, "clue:x" known clue, "!x" not x, "x & y" both, anything else a flag.
 func check(c: String) -> bool:
 	if c == "":
 		return true
+	if " & " in c:
+		return Array(c.split(" & ")).all(check)
 	if c.begins_with("!"):
 		return not check(c.substr(1))
 	if c.begins_with("clue:"):
@@ -142,13 +144,19 @@ func has_save() -> bool:
 
 func save_game() -> void:
 	if persist:
-		_write(SAVE, {"flags": flags, "clues": clues, "cats": cats, "hints": hints_used, "mistakes": mistakes, "level": level})
+		_write(SAVE, snapshot())
+
+
+func snapshot() -> Dictionary:
+	return {"flags": flags, "clues": clues, "cats": cats, "hints": hints_used, "mistakes": mistakes, "level": level}
 
 
 func load_game() -> bool:
 	var d = _read(SAVE)
-	if not d is Dictionary:
-		return false
+	return d is Dictionary and restore(d)
+
+
+func restore(d: Dictionary) -> bool:
 	reset()
 	flags = d.get("flags", {})
 	clues = d.get("clues", []).filter(func(c): return Story.CLUES.has(c))
@@ -156,7 +164,22 @@ func load_game() -> bool:
 	hints_used = int(d.get("hints", 0))
 	mistakes = int(d.get("mistakes", 0))
 	level = d.get("level", "office")
+	_repair()
 	return Levels.DATA.has(level)
+
+
+## Fill in anything the player has gone past and can no longer reach.
+func _repair() -> void:
+	# The game was closed while the papers from the safe were being read.
+	if flag("safe"):
+		for id in ["policy", "notice"]:
+			if id not in clues:
+				clues.append(id)
+	# Older saves could leave the office or find the gem without these.
+	if flag("at:street") and "telegram" not in clues:
+		clues.push_front("telegram")
+	if "gem" in clues:
+		flags["met:finch"] = true
 
 
 func save_settings() -> void:

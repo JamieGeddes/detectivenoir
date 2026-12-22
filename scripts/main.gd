@@ -92,6 +92,7 @@ func go(id: String, from := "") -> void:
 	Game.level = id
 	playing = true
 	Game.set_flag("at:" + id)
+	ui.refresh_goal() # A continued case may have nothing new to announce.
 	Game.save_game()
 	Sfx.scene(d.music, d.amb, d.amb_db)
 	await get_tree().create_timer(0.9).timeout
