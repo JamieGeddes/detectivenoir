@@ -5,6 +5,7 @@ extends CharacterBody3D
 signal focus_changed(target: Node)
 
 const REACH := 2.6
+const STEP := 0.38 ## Tallest kerb or stair the player can walk up.
 var enabled := false
 var target: Node = null
 var cam := Camera3D.new()
@@ -13,6 +14,8 @@ var surface := "wood"
 var _pitch := 0.0
 var _bob := 0.0
 var _fov := 72.0
+var _step_lag := 0.0
+var _climbing := 0.0
 
 
 func _ready() -> void:
@@ -46,6 +49,7 @@ func _ready() -> void:
 func place(pos: Vector3, yaw_deg: float) -> void:
 	global_position = pos
 	velocity = Vector3.ZERO
+	_step_lag = 0.0
 	rotation.y = deg_to_rad(yaw_deg)
 	_pitch = 0.0
 	cam.rotation.x = 0.0
@@ -86,6 +90,7 @@ func _physics_process(dt: float) -> void:
 	velocity.x = lerpf(velocity.x, want.x, 1.0 - exp(-10.0 * dt))
 	velocity.z = lerpf(velocity.z, want.z, 1.0 - exp(-10.0 * dt))
 	velocity.y = velocity.y - 14.0 * dt if not is_on_floor() else -0.5
+	_climb(dt)
 	move_and_slide()
 	var speed := Vector2(velocity.x, velocity.z).length()
 	if speed > 0.4 and is_on_floor():
@@ -95,11 +100,36 @@ func _physics_process(dt: float) -> void:
 			Sfx.step(surface)
 
 
+## Lift the player on to kerbs and stairs that a round-bottomed capsule would snag on.
+func _climb(dt: float) -> void:
+	var flat := Vector3(velocity.x, 0, velocity.z)
+	_climbing -= dt
+	if not (is_on_floor() or _climbing > 0.0) or flat.length() < 0.1 or not test_move(global_transform, flat * dt):
+		return
+	var ahead := flat.normalized() * maxf(flat.length() * dt, 0.06)
+	var up := global_transform.translated(Vector3.UP * STEP)
+	if test_move(global_transform, Vector3.UP * STEP) or test_move(up, ahead):
+		return
+	# A capsule set down on the edge would slide off, so go by the ground just beyond it.
+	var over := up.origin + ahead + flat.normalized() * 0.3
+	var ray := PhysicsRayQueryParameters3D.create(over, over + Vector3.DOWN * (STEP + 0.1), collision_mask)
+	var ground := get_world_3d().direct_space_state.intersect_ray(ray)
+	if ground.is_empty() or ground.normal.y < 0.7:
+		return
+	var rise: float = ground.position.y + 0.01 - global_position.y
+	if rise > 0.012 and rise <= STEP:
+		global_position += Vector3.UP * rise + ahead
+		velocity.y = 0.0
+		_climbing = 0.2
+		_step_lag -= rise
+
+
 func _process(dt: float) -> void:
+	_step_lag = lerpf(_step_lag, 0.0, 1.0 - exp(-14.0 * dt))
 	cam.rotation.x = _pitch
 	var amp: float = 0.018 if Game.settings.bob else 0.0
 	var speed := clampf(Vector2(velocity.x, velocity.z).length() / 3.0, 0.0, 1.0)
-	cam.position.y = 1.62 + sin(_bob * 2.0) * amp * speed
+	cam.position.y = 1.62 + _step_lag + sin(_bob * 2.0) * amp * speed
 	cam.position.x = cos(_bob) * amp * 0.6 * speed
 	var goal := cam.global_transform.translated_local(Vector3(0.16, -0.14, 0.0))
 	torch.global_transform = torch.global_transform.interpolate_with(goal, 1.0 - exp(-14.0 * dt)).orthonormalized()

@@ -117,15 +117,16 @@ func reach(id: String) -> void:
 		await get_tree().physics_frame
 	var space := get_viewport().world_3d.direct_space_state
 	var cap := CapsuleShape3D.new()
-	cap.radius = 0.26
+	cap.radius = 0.3
 	cap.height = 1.3
 	var start := Levels.v(Levels.DATA[id].spawn[""])
 	var STEP := 0.25
 	var seen := {}
 	var todo := [Vector2i.ZERO]
+	var parent := {}
 	seen[Vector2i.ZERO] = _floor(space, start + Vector3.UP * 0.5)
 	while todo:
-		var c: Vector2i = todo.pop_back()
+		var c: Vector2i = todo.pop_front()
 		for d in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
 			var n: Vector2i = c + d
 			if seen.has(n) or absi(n.x) > 130 or absi(n.y) > 130:
@@ -140,6 +141,7 @@ func reach(id: String) -> void:
 			q.transform.origin = Vector3(p.x, y + 1.02, p.z)
 			if space.intersect_shape(q, 1).is_empty():
 				seen[n] = y
+				parent[n] = c
 				todo.append(n)
 	print("  %s: %.0f square metres walkable" % [id, seen.size() * STEP * STEP])
 	ok(seen.size() > 60, "room to walk about")
@@ -169,6 +171,50 @@ func reach(id: String) -> void:
 	await _sweep(lv, space, seen, start, STEP, bodies, hit)
 	for n in bodies:
 		ok(hit.has(n), "%s can be reached and seen" % n)
+	Game.clues = []
+	lv.refresh()
+	await _walk(id, start, STEP, seen, parent, hit)
+
+## Walk the real player, with real physics, from the entrance to every spot.
+func _walk(id: String, start: Vector3, step: float, seen: Dictionary, parent: Dictionary, hit: Dictionary) -> void:
+	Engine.physics_ticks_per_second = 600
+	Engine.max_physics_steps_per_frame = 60
+	Engine.time_scale = 10.0
+	var pl := Player.new()
+	add_child(pl)
+	var goals := {}
+	for n in hit:
+		goals[n] = hit[n]
+	for from in Levels.DATA[id].spawn:
+		var s := Levels.v(Levels.DATA[id].spawn[from])
+		goals["arrival point '%s'" % from] = Vector2i(roundi((s.x - start.x) / step), roundi((s.z - start.z) / step))
+	for n in goals:
+		var path := []
+		var c: Vector2i = goals[n]
+		while c != Vector2i.ZERO:
+			path.push_front(c)
+			c = parent[c]
+		pl.place(start + Vector3.UP * 0.05, 0)
+		pl.enabled = true
+		var stuck := 0
+		for w in path:
+			var to := Vector3(start.x + w.x * step, 0, start.z + w.y * step)
+			stuck = 0
+			while stuck < 90:
+				var d := to - Vector3(pl.global_position.x, 0, pl.global_position.z)
+				if d.length() < 0.16:
+					break
+				pl.rotation.y = atan2(-d.x, -d.z)
+				Input.action_press("fwd")
+				stuck += 1
+				await get_tree().physics_frame
+			if stuck >= 90:
+				ok(false, "player can walk to %s (stuck near x %.1f, y %.1f)" % [n, pl.global_position.x, -pl.global_position.z])
+				break
+		Input.action_release("fwd")
+		if stuck < 90:
+			ok(true, "")
+	pl.enabled = false
 
 func _sweep(lv: Level, space: PhysicsDirectSpaceState3D, seen: Dictionary, start: Vector3, step: float, bodies: Dictionary, hit: Dictionary) -> void:
 	lv.refresh()
@@ -186,7 +232,7 @@ func _sweep(lv: Level, space: PhysicsDirectSpaceState3D, seen: Dictionary, start
 			var q := PhysicsRayQueryParameters3D.create(eye, eye + (t - eye).normalized() * Player.REACH, 3)
 			var r := space.intersect_ray(q)
 			if r and r.collider == bodies[n]:
-				hit[n] = true
+				hit[n] = c
 				break
 
 func _floor(space: PhysicsDirectSpaceState3D, p: Vector3) -> float:
