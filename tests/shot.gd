@@ -10,7 +10,10 @@ func _ready() -> void:
 	get_window().size = Vector2i(1280, 720)
 	var vp := get_viewport()
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
-	vp.use_taa = true
+	if Atmosphere.needed():
+		vp.msaa_3d = Viewport.MSAA_4X
+	else:
+		vp.use_taa = true
 	var layer := CanvasLayer.new()
 	var r := ColorRect.new()
 	r.set_anchors_preset(Control.PRESET_FULL_RECT)

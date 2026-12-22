@@ -12,6 +12,9 @@ var _starting := false
 var _cut := Camera3D.new()
 var _title_t := 0.0
 var _eye_amount := 0.0
+var _had_mouse := false ## In a browser: whether the mouse has been captured since play resumed.
+var _no_mouse_for := 0.0
+var _asking := false
 
 
 func _ready() -> void:
@@ -137,8 +140,40 @@ func go(id: String, from := "") -> void:
 
 func resume() -> void:
 	busy = false
+	_had_mouse = false
+	_no_mouse_for = 0.0
 	player.enabled = true
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## Browsers let go of the mouse on Esc, and may not hand it over without a click.
+func _watch_mouse(dt: float, captured: bool) -> void:
+	if not playing or busy:
+		return
+	if captured:
+		if _asking:
+			_asking = false
+			ui.prompt("")
+			player.target = null # So that whatever is in view is announced again.
+		_had_mouse = true
+		_no_mouse_for = 0.0
+	elif _had_mouse:
+		_pause()
+	else:
+		_no_mouse_for += dt
+		if _no_mouse_for > 0.4:
+			_asking = true
+			ui.notice("Click to look around")
+
+
+func _pause() -> void:
+	hold()
+	ui.pause_menu(func():
+		ui.close()
+		resume(), func():
+		Game.save_game()
+		await ui.fade(true)
+		show_title())
 
 
 func hold() -> void:
@@ -160,6 +195,10 @@ func _unhandled_input(e: InputEvent) -> void:
 			ui.modal.say("Hunch:  " + _hint())
 			Sfx.play("hint", 1.0, -8.0)
 		return
+	if Game.in_browser() and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and e is InputEventMouseButton:
+		if e.pressed:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		return
 	if e.is_action_pressed("use") or (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT):
 		if player.target:
 			use(player.target.get_meta("spot"))
@@ -177,13 +216,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			ui.close()
 			resume())
 	elif e.is_action_pressed("pause"):
-		hold()
-		ui.pause_menu(func():
-			ui.close()
-			resume(), func():
-			Game.save_game()
-			await ui.fade(true)
-			show_title())
+		_pause()
 
 
 func _hint() -> String:
@@ -201,6 +234,8 @@ func set_eye(on: bool) -> void:
 
 
 func _process(dt: float) -> void:
+	if Game.in_browser():
+		_watch_mouse(dt, Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
 	_eye_amount = move_toward(_eye_amount, 1.0 if eye else 0.0, dt * 3.5)
 	if level and Level.glow:
 		level.set_eye(_eye_amount)

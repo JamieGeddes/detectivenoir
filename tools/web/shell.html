@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Midnight Star</title>
+<meta name="description" content="A family-friendly detective noir mystery you can play in your browser.">
+<meta property="og:title" content="The Midnight Star">
+<meta property="og:description" content="New Albery, 1947. A sapphire has vanished, and the case is yours.">
+<meta property="og:image" content="cover.jpg">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230b0e17'/%3E%3Cpath fill='%23dbad5c' d='m16 3 3.6 8.9 9.4.7-7.2 6.1 2.3 9.3L16 23l-8.1 5 2.3-9.3L3 12.6l9.4-.7z'/%3E%3C/svg%3E">
+<style>
+@font-face { font-family: Limelight; src: url(Limelight-Regular.ttf); font-display: swap; }
+html, body { margin: 0; height: 100%; background: #05060a; overflow: hidden; touch-action: none; }
+#canvas { display: block; outline: none; }
+#cover {
+	position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+	box-sizing: border-box; padding: 12vh 24px 9vh; text-align: center; color: #f0e3c4;
+	font: 20px/1.5 "Gill Sans", "Josefin Sans", "Trebuchet MS", sans-serif;
+	background: linear-gradient(#05060a66, #05060a22 40%, #05060ae6), url(cover.jpg) center / cover #05060a;
+	transition: opacity .8s;
+}
+#cover.gone { opacity: 0; pointer-events: none; }
+h1 { margin: 0; text-transform: uppercase; font: 400 clamp(40px, 7.5vw, 104px)/1.05 Limelight, serif; color: #dbad5c; text-shadow: 0 3px 18px #05060a, 0 0 4px #05060a; }
+p { margin: .4em 0 0; text-shadow: 0 1px 8px #05060a; }
+#panel { min-height: 130px; max-width: 640px; }
+#bar { width: min(360px, 80vw); height: 6px; margin: 0 auto 14px; border: 1px solid #dbad5c99; border-radius: 4px; overflow: hidden; background: #0b0e17cc; }
+#fill { width: 0; height: 100%; background: #dbad5c; }
+button {
+	font: inherit; font-size: 26px; padding: 14px 48px; color: #fff; cursor: pointer;
+	background: #333035f2; border: 2px solid #dbad5c; border-radius: 6px;
+}
+button:hover, button:focus-visible { background: #523d1ff5; outline: 3px solid #ffd980; outline-offset: 3px; }
+.keys { font-size: 17px; opacity: .85; }
+[hidden] { display: none !important; }
+</style>
+$GODOT_HEAD_INCLUDE
+</head>
+<body>
+<canvas id="canvas" tabindex="0">Your browser cannot show this game.</canvas>
+<main id="cover">
+	<header>
+		<h1>The Midnight Star</h1>
+		<p>A Detective Quill mystery</p>
+	</header>
+	<div id="panel">
+		<div id="loading" role="status">
+			<div id="bar"><div id="fill"></div></div>
+			<span id="progress">Loading...</span>
+		</div>
+		<button id="start" hidden>Open the case</button>
+		<p id="message" hidden></p>
+		<p class="keys" id="keys">You need a keyboard and mouse. Headphones suggested.</p>
+	</div>
+</main>
+<noscript>This game needs JavaScript.</noscript>
+<script src="$GODOT_URL"></script>
+<script>
+(async () => {
+	const config = $GODOT_CONFIG;
+	const get = (id) => document.getElementById(id);
+	const fail = (text) => {
+		get('loading').hidden = get('start').hidden = get('keys').hidden = true;
+		get('message').textContent = text;
+		get('message').hidden = false;
+	};
+	if (Engine.getMissingFeatures({ threads: $GODOT_THREADS_ENABLED }).length || !window.DecompressionStream) {
+		fail('This game needs WebGL 2. Please try an up-to-date version of Chrome, Edge, Firefox or Safari, with hardware acceleration switched on.');
+		return;
+	}
+	const exe = config.executable;
+	const pack = config.mainPack || `${exe}.pck`;
+	const sizes = config.fileSizes;
+	const packed = { url: 'index.pck.gz?v=@PACK_VERSION@', size: @PACK_SIZE@ };
+	const total = (sizes[`${exe}.wasm`] || 0) + packed.size;
+	const got = { engine: 0, pack: 0 };
+	const show = () => {
+		const share = Math.min((got.engine + got.pack) / total, 1);
+		get('fill').style.width = `${share * 100}%`;
+		get('progress').textContent = share < 1 ? `Loading ${Math.round(share * 100)}%` : 'Nearly there...';
+	};
+	config.onProgress = (loaded) => { got.engine = loaded; show(); };
+	// The game data is stored compressed, as GitHub Pages would otherwise send it at full size.
+	const fetchPack = async () => {
+		const response = await fetch(packed.url);
+		if (!response.ok) throw new Error(`${packed.url}: ${response.status}`);
+		const parts = [];
+		for (const reader = response.body.getReader(); ;) {
+			const { done, value } = await reader.read();
+			if (done) break;
+			parts.push(value);
+			got.pack += value.length;
+			show();
+		}
+		const blob = new Blob(parts);
+		const start = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
+		const zipped = start[0] === 0x1f && start[1] === 0x8b; // Some servers unzip it on the way.
+		return zipped ? new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : blob.arrayBuffer();
+	};
+	const engine = new Engine(config);
+	try {
+		// Fetch everything first, then start on a click so that the browser allows sound.
+		await Promise.all([
+			Engine.load(exe, sizes[`${exe}.wasm`]),
+			engine.init(exe),
+			fetchPack().then((data) => engine.preloadFile(data, pack)),
+		]);
+	} catch (e) {
+		console.error(e);
+		fail('The game could not be downloaded. Please check your connection and reload the page.');
+		return;
+	}
+	get('loading').hidden = true;
+	get('start').hidden = false;
+	get('start').focus();
+	get('start').addEventListener('click', async () => {
+		get('start').disabled = true;
+		get('start').textContent = 'Opening...';
+		try {
+			await engine.start({ args: ['--main-pack', pack].concat(config.args || []) });
+			get('cover').classList.add('gone');
+			setTimeout(() => get('cover').remove(), 900);
+			get('canvas').focus();
+		} catch (e) {
+			console.error(e);
+			fail('The game could not start. Please reload the page, or try another browser.');
+		}
+	});
+})();
+</script>
+</body>
+</html>

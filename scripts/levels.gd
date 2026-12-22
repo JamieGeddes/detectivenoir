@@ -10,14 +10,16 @@ static func v(a: Array) -> Vector3:
 	return Vector3(a[0], a[2], -a[1])
 
 ## Lights: kind, pos, colour, energy, range, then options:
-##   to (aim), angle, shadow, pw (needs theatre power), pulse, fog (volumetric strength), id
+##   to (aim), angle, shadow, pw (needs theatre power), pulse, fog (volumetric strength), fog_web (the same in a browser),
+##   web (share of the energy to use in a browser), id
 const DATA := {
 	"office": {
 		"name": "Quill's Office", "spawn": {"": [-1.0, -1.6, 0, -20]}, "surface": "wood", "music": "theme", "amb": "rain_in", "amb_db": -14.0,
 		"ambient": [Color(0.42, 0.46, 0.6), 0.42], "fog": 0.012, "exposure": 1.1, "probe": [[0, 0, 1.5], [6.2, 5.4, 3.2]],
+		"window": [-1.2, 1.2, 0.85, 2.55, 2.6, 2.4], # left, right, bottom, top, y, share the blind lets through
 		"lights": [
-			["spot", [0.7, 8.6, 5.2], Color(0.72, 0.82, 1.0), 75.0, 20.0, {"to": [-0.4, -0.6, 0.7], "angle": 15.0, "shadow": true, "fog": 0.9}],
-			["omni", [2.6, 5.0, 2.2], RED, 7.0, 9.0, {"shadow": true, "pulse": 2.4, "fog": 1.2}],
+			["spot", [0.7, 8.6, 5.2], Color(0.72, 0.82, 1.0), 75.0, 20.0, {"to": [-0.4, -0.6, 0.7], "angle": 15.0, "shadow": true, "fog": 0.9, "web": 0.75}],
+			["omni", [2.6, 5.0, 2.2], RED, 7.0, 9.0, {"shadow": true, "pulse": 2.4, "fog": 1.2, "fog_web": 0.5}],
 			["omni", [0.55, 0.66, 1.02], WARM, 1.5, 4.0, {"shadow": true, "fog": 0.5}],
 			["omni", [0.55, 0.5, 1.35], Color(0.4, 0.9, 0.55), 0.12, 2.0, {}],
 			["omni", [-1.8, -1.0, 2.5], WARM, 0.55, 5.0, {}],
@@ -74,7 +76,7 @@ const DATA := {
 		"name": "The Meridian Theatre", "spawn": {"": [0, -10.6, 0, 0], "backstage": [7.9, 7.7, 1.02, 100]}, "surface": "carpet", "raised": [0.9, "wood"], "music": "theatre", "amb": "", "amb_db": -20.0,
 		"ambient": [Color(0.75, 0.6, 0.55), 0.5], "fog": 0.018, "exposure": 1.1, "probe": [[0, 0, 4.5], [18, 25, 9.5]],
 		"lights": [
-			["omni", [0, -3.5, 6.6], Color(1.0, 0.8, 0.56), 17.0, 17.0, {"shadow": true, "fog": 0.7}],
+			["omni", [0, -3.5, 6.6], Color(1.0, 0.8, 0.56), 17.0, 17.0, {"shadow": true, "fog": 0.7, "web": 0.38}],
 			["omni", [0, -3.5, 9.3], Color(0.5, 0.6, 1.0), 7.0, 7.0, {}],
 			["spot", [0, -7.1, 4.9], Color(1.0, 0.93, 0.8), 45.0, 24.0, {"to": [0, 6.4, 1.2], "angle": 11.0, "shadow": true, "fog": 2.4, "id": "white"}],
 			["spot", [-2.4, -7.1, 4.9], Color(1.0, 0.05, 0.05), 0.0, 24.0, {"to": [1.0, 6.6, 1.2], "angle": 20.0, "fog": 1.6, "id": "r"}],
@@ -90,7 +92,7 @@ const DATA := {
 			["spot", [4.0, -6.6, 3.2], WARM, 7.0, 5.0, {"to": [4.0, -7.5, 0.6], "angle": 45.0, "shadow": true}],
 			["omni", [0, -10.8, 2.6], WARM, 1.6, 4.5, {}],
 			["omni", [7.8, 7.6, 3.6], Color(0.55, 1.0, 0.7), 0.9, 4.0, {}],
-			["spot", [0.8, -0.6, 3.6], Color(1.0, 0.86, 0.68), 7.0, 6.0, {"to": [2.6, 1.95, 1.2], "angle": 26.0, "shadow": true, "fog": 0.2}],
+			["spot", [0.8, -0.6, 3.6], Color(1.0, 0.86, 0.68), 7.0, 6.0, {"to": [2.6, 1.95, 1.2], "angle": 26.0, "shadow": true, "fog": 0.2, "web": 0.08}],
 		],
 		"actors": [
 			{"who": "finch", "talk": "finch", "at": [2.6, 1.95, 0], "yaw": 30, "if": "!clue:gem"},
@@ -154,7 +156,7 @@ const DATA := {
 			["omni", [5.2, -5.2, 2.35], WARM, 3.0, 6.5, {"shadow": true, "fog": 1.4}],
 			["omni", [-1.8, -1.2, 1.3], Color(1.0, 0.7, 0.4), 2.2, 5.5, {"fog": 1.0}],
 			["omni", [0, 3.6, 2.0], Color(0.6, 0.72, 1.0), 0.9, 5.0, {}],
-			["omni", [0, 4.6, 4.2], Color(1.0, 0.72, 0.38), 0.0, 14.0, {"id": "star", "shadow": true, "fog": 1.0}],
+			["omni", [0, 4.6, 4.2], Color(1.0, 0.72, 0.38), 0.0, 14.0, {"id": "star", "shadow": true, "fog": 1.0, "fog_web": 0.45}],
 			["spot", [0, 5.6, 4.1], Color(0.15, 0.4, 1.0), 0.0, 40.0, {"to": [0, -12, 9], "angle": 16.0, "id": "beam", "fog": 6.0}],
 		],
 		"spots": [

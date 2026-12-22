@@ -82,6 +82,13 @@ func prompt(s: String) -> void:
 	_dot.queue_redraw()
 
 
+## Like a prompt, but with no key to press.
+func notice(s: String) -> void:
+	if _prompt.text != s:
+		_prompt.text = s
+		_dot.queue_redraw()
+
+
 func subtitle(s: String, secs := 0.0) -> void:
 	_sub_id += 1
 	var me := _sub_id
@@ -411,7 +418,8 @@ func title(on_new: Callable, on_continue: Callable) -> void:
 	if all:
 		m.add_child(Kit.button("Case files", case_files.bind(on_continue, again), 28))
 	m.add_child(Kit.button("Settings", func(): settings(again), 28))
-	m.add_child(Kit.button("Quit", func(): get_tree().quit(), 28))
+	if not Game.in_browser(): # There, closing the tab does the job.
+		m.add_child(Kit.button("Quit", func(): get_tree().quit(), 28))
 	c.add_child(Kit.centred(m, 0.94))
 	open(c)
 	m.get_child(0).grab_focus.call_deferred()
@@ -494,6 +502,8 @@ func pause_menu(on_resume: Callable, on_title: Callable) -> void:
 
 
 func settings(back: Callable) -> void:
+	if Game.in_browser(): # Esc leaves full screen without the game being asked.
+		Game.settings.fullscreen = DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 	var c := _screen()
 	var panel := PanelContainer.new()
 	var m := Kit.vbox(14)
@@ -549,13 +559,27 @@ func apply() -> void:
 	post.set_shader_parameter("noir", 1.0 if Game.settings.noir else 0.0)
 	post.set_shader_parameter("keep_gold", 0.0 if Game.settings.noir else 1.0)
 	var vp := get_tree().root
-	var metal := OS.get_name() == "macOS"
-	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_METALFX_TEMPORAL if metal else Viewport.SCALING_3D_MODE_FSR2
-	vp.scaling_3d_scale = [0.5, 0.62, 0.8][Game.settings.quality]
+	if Atmosphere.needed():
+		vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][Game.settings.quality]
+		_fit_browser()
+		if not vp.size_changed.is_connected(_fit_browser):
+			vp.size_changed.connect(_fit_browser)
+		get_tree().call_group("atmosphere", "apply_quality")
+	else:
+		var metal := OS.get_name() == "macOS"
+		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_METALFX_TEMPORAL if metal else Viewport.SCALING_3D_MODE_FSR2
+		vp.scaling_3d_scale = [0.5, 0.62, 0.8][Game.settings.quality]
 	if DisplayServer.get_name() != "headless":
 		var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 		if full != Game.settings.fullscreen:
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if Game.settings.fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
+
+
+## Draw the 3D view at a set height, however many pixels the screen has. The text stays sharp.
+func _fit_browser() -> void:
+	var vp := get_tree().root
+	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+	vp.scaling_3d_scale = clampf([600.0, 864.0, 1200.0][Game.settings.quality] / maxf(vp.size.y, 1.0), 0.25, 1.0)
 
 
 func results(on_title: Callable) -> void:

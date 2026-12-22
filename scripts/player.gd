@@ -36,11 +36,11 @@ func _ready() -> void:
 	cam.fov = _fov
 	add_child(cam)
 	torch.light_color = Color(1.0, 0.9, 0.72)
-	torch.light_energy = 5.0
 	torch.spot_range = 16.0
 	torch.spot_angle = 27.0
 	torch.spot_angle_attenuation = 0.7
 	torch.shadow_enabled = true
+	torch.light_energy = 5.0 * Atmosphere.gain(torch)
 	torch.light_volumetric_fog_energy = 0.6
 	torch.visible = false
 	torch.top_level = true
