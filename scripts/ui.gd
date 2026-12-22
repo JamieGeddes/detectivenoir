@@ -385,7 +385,8 @@ func accuse(on_line: Callable) -> bool:
 
 
 # ---------- menus ----------
-func title(on_new: Callable, on_continue: Callable, saved := Game.has_save()) -> void:
+## on_continue is given the slot number to play.
+func title(on_new: Callable, on_continue: Callable) -> void:
 	var c := _screen(0.0)
 	var col := Kit.vbox(14)
 	var a := Kit.label("THE MIDNIGHT STAR", 96, Kit.GOLD, "Limelight-Regular")
@@ -401,10 +402,14 @@ func title(on_new: Callable, on_continue: Callable, saved := Game.has_save()) ->
 	c.add_child(Kit.centred(col, 0.13))
 	var m := Kit.vbox(12)
 	m.custom_minimum_size.x = 360
-	var again := func(): title(on_new, on_continue, saved)
-	if saved:
-		m.add_child(Kit.button("Continue the case", on_continue, 28))
-	m.add_child(Kit.button("New case", confirm_new.bind(on_new, again) if saved else on_new, 28))
+	var again := func(): title(on_new, on_continue)
+	var all := Game.cases()
+	if all:
+		var latest := Game.latest_case(all)
+		m.add_child(Kit.button("Continue the case" if all.size() == 1 else "Continue case %d" % latest, on_continue.bind(latest), 28))
+	m.add_child(Kit.button("New case", on_new if Game.free_slot() else case_files.bind(on_continue, again, true), 28))
+	if all:
+		m.add_child(Kit.button("Case files", case_files.bind(on_continue, again), 28))
 	m.add_child(Kit.button("Settings", func(): settings(again), 28))
 	m.add_child(Kit.button("Quit", func(): get_tree().quit(), 28))
 	c.add_child(Kit.centred(m, 0.94))
@@ -412,25 +417,62 @@ func title(on_new: Callable, on_continue: Callable, saved := Game.has_save()) ->
 	m.get_child(0).grab_focus.call_deferred()
 
 
-## Starting again replaces the only save, so check first.
-func confirm_new(on_new: Callable, on_back: Callable) -> void:
+## Every saved case, to play or delete.
+func case_files(on_play: Callable, on_back: Callable, full := false) -> void:
+	var c := _screen(0.6)
+	var panel := PanelContainer.new()
+	var m := Kit.vbox(12)
+	panel.add_child(m)
+	m.add_child(Kit.label("Case files", 40, Kit.GOLD, "Limelight-Regular"))
+	if full:
+		m.add_child(Kit.label("All %d case files are full. Delete one to start a new case." % Game.MAX_CASES, 25))
+	var all := Game.cases()
+	var again := func():
+		if Game.cases().is_empty():
+			on_back.call()
+		else:
+			case_files(on_play, on_back, full and Game.free_slot() == 0)
+	var latest := Game.latest_case(all)
+	for n in all:
+		var row := Kit.hbox(12)
+		var play := Kit.button(case_text(n, all[n]), on_play.bind(n), 25)
+		play.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		play.custom_minimum_size.x = 860
+		play.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(play)
+		row.add_child(Kit.button("Delete", confirm_delete.bind(n, all[n], again), 25))
+		m.add_child(row)
+		if n == latest:
+			play.grab_focus.call_deferred()
+	m.add_child(Kit.button("Back", on_back, 26))
+	c.add_child(Kit.centred(panel))
+	open(c)
+	_back = on_back
+
+
+func case_text(n: int, d: Dictionary) -> String:
+	var t := Time.get_datetime_dict_from_unix_time(int(d.saved) + Time.get_time_zone_from_system().bias * 60)
+	var month: String = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][t.month - 1]
+	var place: String = "Case closed" if d.get("flags", {}).get("solved", false) else Levels.DATA[d.get("level", "office")].name
+	return "Case %d:  %s,  %d of %d clues,  %d %s %02d:%02d" % [n, place, d.get("clues", []).size(), Story.CLUES.size(), t.day, month, t.hour, t.minute]
+
+
+func confirm_delete(n: int, d: Dictionary, on_back: Callable) -> void:
 	var c := _screen(0.6)
 	var panel := PanelContainer.new()
 	var m := Kit.vbox(16)
 	m.custom_minimum_size.x = 620
 	panel.add_child(m)
-	m.add_child(Kit.label("Start a new case?", 40, Kit.GOLD, "Limelight-Regular"))
-	m.add_child(Kit.wrap(Kit.label("This replaces your saved case. You can't get it back.", 25), 620))
-	var keep := Kit.button("Keep my saved case", on_back, 26)
-	var esc := InputEventAction.new()
-	esc.action = "ui_cancel"
-	keep.shortcut = Shortcut.new()
-	keep.shortcut.events = [esc]
-	keep.shortcut_in_tooltip = false
+	m.add_child(Kit.label("Delete case %d?" % n, 40, Kit.GOLD, "Limelight-Regular"))
+	m.add_child(Kit.wrap(Kit.label(case_text(n, d) + "\nYou can't get it back.", 25), 620))
+	var keep := Kit.button("Keep this case", on_back, 26)
 	m.add_child(keep)
-	m.add_child(Kit.button("Start a new case", on_new, 26))
+	m.add_child(Kit.button("Delete it", func():
+		Game.delete_case(n)
+		on_back.call(), 26))
 	c.add_child(Kit.centred(panel))
 	open(c)
+	_back = on_back
 	keep.grab_focus.call_deferred()
 
 

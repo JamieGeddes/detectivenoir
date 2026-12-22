@@ -47,6 +47,24 @@ func _ready() -> void:
 			main.ui.close(); main.player.place(Levels.v([7.3, -2.9, 0]), 180); main.talk("zoltan"); await get_tree().create_timer(0.8).timeout; await snap("talk_zoltan")
 			await enter("theatre", ["torch", "power"], ["telegram", "timer", "case"])
 			main.player.place(Levels.v([1.9, 0.5, 0]), 0); main.talk("finch"); await get_tree().create_timer(1.2).timeout; await snap("talk_finch")
+		"saves":
+			Game.folder = "user://shot_saves/"
+			DirAccess.make_dir_recursive_absolute(Game.folder)
+			for k in Game.MAX_CASES:
+				Game.slot = k + 1
+				Game.reset()
+				Game.level = Levels.DATA.keys()[k % 5]
+				Game.clues = Story.CLUES.keys().slice(0, k * 3)
+				Game.flags = {"solved": k == 5}
+				Game.persist = true; Game.save_game(); Game.persist = false
+			for big in [false, true]:
+				Game.settings.big_text = big
+				var tag := "_big" if big else ""
+				main.show_title(); await snap("title_saves" + tag)
+				main.ui.case_files(func(_n): pass, func(): pass, true); await snap("case_files" + tag)
+				main.ui.confirm_delete(4, Game.cases()[4], func(): pass); await snap("delete" + tag)
+			for k in Game.MAX_CASES: Game.delete_case(k + 1)
+			DirAccess.remove_absolute(Game.folder)
 		"fps":
 			for l in ["street", "theatre", "rooftop", "backstage", "office"]:
 				await enter(l, ["torch", "power"], [])
