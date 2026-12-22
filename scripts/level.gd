@@ -11,6 +11,8 @@ var props := {}
 var lights := {}
 var actors: Array[Actor] = []
 var env: Environment
+var atmosphere: Atmosphere
+var _all_lights: Array[Light3D] = []
 var _powered: Array = []
 var _pulses: Array = []
 var _t := 0.0
@@ -68,6 +70,8 @@ func build(level_id: String, player: Node3D) -> void:
 		add_child(b)
 	if data.get("rain", false):
 		_make_rain()
+	if Atmosphere.needed():
+		_suit_browser(player)
 	refresh()
 
 
@@ -130,6 +134,27 @@ func _spot(s: Dictionary) -> void:
 	m.material_overlay = glow
 
 
+## The browser renderer has fewer effects built in, so supply the missing ones.
+func _suit_browser(player: Node3D) -> void:
+	for l in _all_lights:
+		if l.shadow_enabled:
+			l.shadow_opacity = 0.94
+			if l is OmniLight3D:
+				l.shadow_blur = 2.2
+				l.shadow_bias = 0.08
+	env.tonemap_exposure *= 0.86
+	env.glow_intensity = 1.0
+	env.glow_hdr_threshold = 0.9
+	env.glow_hdr_scale = 0.9
+	if player is Player:
+		_all_lights.append(player.torch)
+	atmosphere = Atmosphere.new()
+	add_child(atmosphere)
+	atmosphere.setup(data, env, _all_lights)
+	if _rain: # Alpha blending is stronger there too.
+		(_rain.draw_pass_1.surface_get_material(0) as StandardMaterial3D).albedo_color.a = 0.13
+
+
 ## Show, hide and enable things to match what the player knows.
 func refresh() -> void:
 	for s in data.spots:
@@ -190,8 +215,8 @@ func _pw_all() -> void:
 
 func set_stage(c: Color, white: bool) -> void:
 	for k in ["r", "g", "b"]:
-		lights[k].light_energy = {"r": c.r, "g": c.g, "b": c.b}[k] * 60.0
-	lights["white"].light_energy = 45.0 if white else 0.0
+		_power(lights[k], {"r": c.r, "g": c.g, "b": c.b}[k] * 60.0)
+	_power(lights["white"], 45.0 if white else 0.0)
 
 
 func set_star(states: Array, beam: bool) -> void:
@@ -200,12 +225,16 @@ func set_star(states: Array, beam: bool) -> void:
 		var m: MeshInstance3D = props["N_arm_%d" % k]
 		m.set_surface_override_material(0, null if states[k] else Mats.fetch("c_2e2a24_30_0"))
 		lit += 1 if states[k] else 0
-	lights["star"].light_energy = lit * 1.7
-	lights["beam"].light_energy = 40.0 if beam else 0.0
+	_power(lights["star"], lit * 1.7)
+	_power(lights["beam"], 40.0 if beam else 0.0)
 
 
 func set_eye(amount: float) -> void:
 	glow.set_shader_parameter("amount", amount)
+
+
+func _power(l: Light3D, energy: float) -> void:
+	l.light_energy = energy * Atmosphere.gain(l)
 
 
 func _light(l: Array) -> void:
@@ -226,16 +255,19 @@ func _light(l: Array) -> void:
 			n = DirectionalLight3D.new()
 			n.directional_shadow_max_distance = 45.0
 	add_child(n)
+	_all_lights.append(n)
 	n.position = Levels.v(l[1])
 	if o.has("to"):
 		n.look_at(Levels.v(o.to), Vector3.UP if absf((Levels.v(o.to) - n.position).normalized().y) < 0.99 else Vector3.RIGHT)
 	n.light_color = l[2]
-	n.light_energy = l[3]
 	n.shadow_enabled = o.get("shadow", false)
+	if o.has("web"):
+		n.set_meta("web", o.web)
+	_power(n, l[3])
 	n.shadow_bias = 0.04
 	n.shadow_blur = 1.4
 	n.light_size = 0.04 if l[0] != "dir" else 0.6
-	n.light_volumetric_fog_energy = o.get("fog", 0.25)
+	n.light_volumetric_fog_energy = o.get("fog_web", o.get("fog", 0.25)) if Atmosphere.needed() else o.get("fog", 0.25)
 	if l[0] != "dir":
 		n.distance_fade_enabled = true
 		n.distance_fade_begin = 34.0
@@ -252,6 +284,7 @@ func _light(l: Array) -> void:
 func _environment() -> void:
 	env = Environment.new()
 	var q: int = Game.settings.quality
+	var web := Atmosphere.needed()
 	env.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
 	var sm := ProceduralSkyMaterial.new()
@@ -273,16 +306,16 @@ func _environment() -> void:
 	env.glow_bloom = 0.04
 	env.glow_hdr_threshold = 1.1
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
-	env.ssao_enabled = true
+	env.ssao_enabled = not web
 	env.ssao_radius = 0.7
 	env.ssao_intensity = 2.2
-	env.ssil_enabled = q >= 1
+	env.ssil_enabled = q >= 1 and not web
 	env.ssil_intensity = 0.9
-	env.ssr_enabled = q >= 1
+	env.ssr_enabled = q >= 1 and not web
 	env.ssr_max_steps = 56
 	env.ssr_fade_in = 0.1
 	env.ssr_depth_tolerance = 0.4
-	env.volumetric_fog_enabled = true
+	env.volumetric_fog_enabled = not web
 	env.volumetric_fog_density = data.fog
 	env.volumetric_fog_albedo = Color(0.82, 0.86, 1.0)
 	env.volumetric_fog_length = 38.0
@@ -301,7 +334,8 @@ func _environment() -> void:
 		p.box_projection = true
 		p.interior = true
 		p.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
-		p.enable_shadows = false
+		p.enable_shadows = web # WebGL leaves shadow-casting lights out of the probe otherwise.
+		p.cull_mask &= ~Atmosphere.HIDDEN_LAYER
 		add_child(p)
 
 
@@ -352,7 +386,7 @@ func _process(dt: float) -> void:
 			flick = 0.35 if sin(_t * 1.3) > 0.93 and fmod(_t * 17.0, 1.0) > 0.4 else 1.0
 		else:
 			flick = 1.0 if fmod(_t, p[2] * 2.0) < p[2] * 1.4 else 0.12
-		p[0].light_energy = lerpf(p[0].light_energy, p[1] * flick, minf(1.0, dt * 14.0))
+		p[0].light_energy = lerpf(p[0].light_energy, p[1] * flick * Atmosphere.gain(p[0]), minf(1.0, dt * 14.0))
 	if props.has("N_fan"):
 		props["N_fan"].rotate_y(dt * 1.1)
 	if _rain:

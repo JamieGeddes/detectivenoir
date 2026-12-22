@@ -8,7 +8,10 @@ static var _theme: Theme
 
 
 static func font(n: String) -> Font:
-	return load("res://assets/fonts/%s.ttf" % n)
+	var f: Font = load("res://assets/fonts/%s.ttf" % n)
+	if f.fallbacks.is_empty(): # Browsers have no system font to take arrows and markers from.
+		f.fallbacks = [load("res://assets/fonts/Symbols.ttf")]
+	return f
 
 
 static func scale() -> float:

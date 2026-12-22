@@ -20,4 +20,8 @@ void fragment() {
 	ALBEDO = mix(vec3(0.035, 0.034, 0.042), vec3(0.01, 0.012, 0.02), win);
 	ROUGHNESS = mix(0.9, 0.25, win);
 	EMISSION = warm * lit * (0.25 + 0.75 * hash(id + 5.0)) * (0.55 + 0.45 * f.y) * 1.3;
+	if (OUTPUT_IS_SRGB) {
+		ALBEDO = pow(ALBEDO, vec3(1.0 / 2.2));
+		EMISSION = pow(EMISSION, vec3(1.0 / 2.2));
+	}
 }

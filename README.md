@@ -6,6 +6,10 @@ New Albery, 1947. A famous sapphire vanishes from the Meridian Theatre during a 
 
 ## Play
 
+In a browser: **https://jamiegeddes.github.io/detectivenoir/** (a computer with a keyboard and mouse; about 135 MB to download).
+
+On the desktop, with Godot installed:
+
     godot --path .
 
 | Action | Keyboard and mouse | Gamepad |
@@ -17,6 +21,8 @@ New Albery, 1947. A famous sapphire vanishes from the Meridian Theatre during a 
 | Notebook | Tab | Back |
 | Hint | H | D-pad up |
 | Run | Shift | Left stick click |
+
+The browser version has no gamepad support. Its saves stay in that browser.
 
 The game saves as you play and keeps up to six cases. Switch between them, or delete one, under Case files on the title screen.
 
@@ -31,6 +37,8 @@ Settings include black and white film mode, larger text, camera sway and three g
 | `scripts/level.gd` | Turns a Blender file plus that data into a playable place |
 | `scripts/puzzles/` | One file per puzzle |
 | `tools/blender/` | Python scripts that model everything |
+| `scripts/atmosphere.gd` | Fog, light beams and wet reflections for the browser version |
+| `tools/web/` | Browser build script, settings and loading page |
 | `tests/` | Logic tests, reachability tests and a bot that plays the whole case |
 
 ## Rebuild assets
@@ -39,6 +47,16 @@ Settings include black and white film mode, larger text, camera sway and three g
     uv run --with pillow --with numpy tools/make_decals.py
     uv run --with numpy --with soundfile tools/audio/make_audio.py
     python3 tools/fetch_textures.py                  # CC0 surface scans
+    uv run --with fonttools tools/make_symbols.py    # Arrows and markers the text fonts lack
+
+## Browser version
+
+    tools/web/build.sh                               # needs Godot's web export templates
+    python3 -m http.server -d build/web 8000         # then open http://localhost:8000
+
+Every push to `main` is built and published by `.github/workflows/pages.yml`. Pull requests are built but not published.
+
+`tools/web/build.sh --tests` makes `build/web_tests`, with a page for each part of the test suite (such as `play.html`). Results appear in the browser console.
 
 ## Test
 
@@ -57,3 +75,4 @@ All models, printed items, sounds and music were made for this game. Third-party
 | Limelight | SIL OFL 1.1 |
 | Josefin Sans, and Quill Sans (a renamed fixed-weight copy of it) | SIL OFL 1.1 |
 | Special Elite | Apache-2.0 |
+| [Godot Engine](https://godotengine.org/license), included in the browser version | MIT |

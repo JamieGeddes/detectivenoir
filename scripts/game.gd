@@ -26,6 +26,12 @@ func _ready() -> void:
 		for k in settings:
 			if d.has(k):
 				settings[k] = d[k]
+	if in_browser():
+		settings.fullscreen = false # Browsers only allow it after a click.
+
+
+func in_browser() -> bool:
+	return OS.has_feature("web")
 
 
 func _keys() -> void:

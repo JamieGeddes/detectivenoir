@@ -40,3 +40,4 @@ anti_aliasing/quality/screen_space_aa=0
 environment/volumetric_fog/volume_size=96
 environment/volumetric_fog/volume_depth=96
 textures/default_filters/anisotropic_filtering_level=4
+limits/opengl/max_lights_per_object=24

@@ -1,5 +1,5 @@
 extends Node
-## Test runner. Args after --: logic | reach LEVEL | play | resume | controls | saves
+## Test runner. Args after --: logic | reach LEVEL | play | resume | controls | saves | fps
 var fails := 0
 var checks := 0
 
@@ -12,7 +12,7 @@ func ok(c: bool, what: String) -> void:
 func _ready() -> void:
 	Game.persist = false
 	var a := OS.get_cmdline_user_args()
-	get_tree().create_timer(55.0, true, false, true).timeout.connect(func():
+	get_tree().create_timer(240.0 if Game.in_browser() else 55.0, true, false, true).timeout.connect(func():
 		print("RESULT %s: TIMED OUT at goal '%s'" % [" ".join(a), Game.goal()])
 		OS.kill(OS.get_process_id()))
 	match a[0]:
@@ -22,9 +22,24 @@ func _ready() -> void:
 		"resume": await resume()
 		"controls": await controls()
 		"saves": await saves()
+		"fps": await fps()
 	print("RESULT %s: %d checks, %d failed" % [" ".join(a), checks, fails])
 	Engine.time_scale = 1.0
 	get_tree().quit(1 if fails else 0)
+
+## Frame rate in each location. Only means anything in a window or a browser.
+func fps() -> void:
+	main = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	for l in Levels.DATA:
+		Game.reset()
+		for f in ["torch", "power"]:
+			Game.flags[f] = true
+		var t := Time.get_ticks_msec()
+		await main.go(l)
+		var load_ms := Time.get_ticks_msec() - t
+		await get_tree().create_timer(2.5).timeout
+		print("PERF %s: %d fps, %d ms to enter" % [l, Engine.get_frames_per_second(), load_ms])
 
 # ---------- logic ----------
 func logic() -> void:
@@ -82,6 +97,9 @@ func logic() -> void:
 	for q in Story.ACCUSE:
 		ok(q.answer in (Story.SUSPECTS if q.kind == "suspect" else Story.CLUES), "accusation answer exists")
 	ok(Story.ACCUSE[0].wrong.size() == Story.SUSPECTS.size() - 1, "every innocent suspect has an explanation")
+	var drawn: Font = load("res://assets/fonts/Symbols.ttf")
+	for c in "◆●▲▼◀▶":
+		ok(drawn.has_char(c.unicode_at(0)), "our own font has " + c)
 	# Puzzles
 	var sign = load("res://scripts/puzzles/sign.gd")
 	for m in 32:
@@ -402,6 +420,17 @@ func controls() -> void:
 	ok(main.busy, "Start pauses")
 	await press(JOY_BUTTON_A, true)
 	ok(not main.busy, "A presses the selected button")
+	# In a browser, Esc frees the mouse without the game seeing the key.
+	if not Game.in_browser(): # There, the real mouse would interfere.
+		main._watch_mouse(1.0, false)
+		ok(not main.busy and main.ui._prompt.text.begins_with("Click"), "asks for a click when the browser keeps the mouse")
+		main._watch_mouse(0.1, true)
+		ok(main.ui._prompt.text == "", "and stops asking once it has it")
+		main._watch_mouse(0.1, false)
+		ok(main.busy and main.ui.modal != null, "losing the mouse pauses the game")
+		main._watch_mouse(1.0, false)
+		await press(KEY_ESCAPE)
+		ok(not main.busy, "and it can be resumed")
 	# Larger text reaches text that is already on screen, and goes back.
 	var size := func(): return main.ui._sub.get_theme_font_size("font_size")
 	Game.settings.big_text = false

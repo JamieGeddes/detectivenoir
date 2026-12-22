@@ -108,6 +108,16 @@ static func _shader(file: String) -> ShaderMaterial:
 
 
 static func _build(n: String) -> Material:
+	var m := _surface(n)
+	if m is StandardMaterial3D and m.emission_enabled and Atmosphere.needed():
+		# WebGL applies the strength before decoding the colour, so undo the difference.
+		m.emission_energy_multiplier = pow(m.emission_energy_multiplier, 1.0 / 2.2)
+	return m
+
+
+static func _surface(n: String) -> Material:
+	if n.begins_with("skin") and Atmosphere.needed():
+		return _shader("skin")
 	match n:
 		"asphalt_wet": return _wet("asphalt", 3.0, Color(0.7, 0.72, 0.78), 0.62)
 		"cobble_wet": return _wet("cobble", 2.2, Color(0.55, 0.55, 0.6), 0.5)

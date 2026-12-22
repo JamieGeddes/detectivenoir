@@ -1,0 +1,91 @@
+# Builds the browser version. Pushes to main are published to GitHub Pages; pull requests are only built.
+name: Browser version
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: "4.7.2"
+  GODOT_SHA256: cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4
+  TEMPLATES_SHA256: f298490b8d44d934be425a5a65a51bf15f422428b229a06a6e11d9ffea248011
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Large files are cached, as GitHub limits how much LFS data can be downloaded each month.
+      - name: List large files
+        id: lfs
+        run: echo "key=$(git lfs ls-files --long | cut -d' ' -f1 | sort | sha256sum | cut -c1-16)" >>"$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: .git/lfs
+          key: lfs-${{ steps.lfs.outputs.key }}
+          restore-keys: lfs-
+      - name: Fetch large files
+        run: git lfs pull
+
+      - uses: actions/cache@v6
+        id: godot
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-web-${{ env.GODOT_VERSION }}
+      - name: Install Godot
+        if: steps.godot.outputs.cache-hit != 'true'
+        working-directory: ${{ runner.temp }}
+        run: |
+          base=https://github.com/godotengine/godot-builds/releases/download/$GODOT_VERSION-stable/Godot_v$GODOT_VERSION-stable
+          curl -fsSL --retry 3 -o godot.zip "${base}_linux.x86_64.zip" &
+          curl -fsSL --retry 3 -o templates.tpz "${base}_export_templates.tpz" &
+          wait
+          echo "$GODOT_SHA256  godot.zip" | sha256sum -c
+          echo "$TEMPLATES_SHA256  templates.tpz" | sha256sum -c
+          mkdir -p ~/godot ~/.local/share/godot/export_templates/$GODOT_VERSION.stable
+          unzip -q godot.zip
+          mv Godot_v$GODOT_VERSION-stable_linux.x86_64 ~/godot/godot
+          unzip -qj templates.tpz templates/version.txt 'templates/web_nothreads_*.zip' \
+            -d ~/.local/share/godot/export_templates/$GODOT_VERSION.stable
+          rm godot.zip templates.tpz
+
+      # Imported assets, so only changed ones are converted again.
+      - uses: actions/cache@v6
+        with:
+          path: build/web_src
+          key: import-${{ env.GODOT_VERSION }}-${{ github.sha }}
+          restore-keys: import-${{ env.GODOT_VERSION }}-
+
+      - name: Build
+        run: GODOT=~/godot/godot tools/web/build.sh
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: build/web
+
+  publish:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v5
+        id: deploy
