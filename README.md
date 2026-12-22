@@ -1,1 +1,57 @@
 # The Midnight Star
+
+A family-friendly detective noir mystery in first person, built with Godot 4.7 and Blender 5.2.
+
+New Albery, 1947. A famous sapphire vanishes from the Meridian Theatre during a one-minute blackout. You are Detective Quill. Explore five locations, question four suspects, solve six puzzles and name the culprit.
+
+## Play
+
+    godot --path .
+
+| Action | Keyboard and mouse | Gamepad |
+|---|---|---|
+| Move / look | WASD or arrows / mouse | Sticks |
+| Use, talk | E or left click | A |
+| Detective's Eye (clues glow gold) | Q or right click | X |
+| Torch | F | Y |
+| Notebook | Tab | Back |
+| Hint | H | D-pad up |
+| Run | Shift | Left stick click |
+
+Settings include black and white film mode, larger text, camera sway and three graphics levels.
+
+## Layout
+
+| Path | Contents |
+|---|---|
+| `scripts/story.gd` | Every line of dialogue, clue, goal, hint and accusation |
+| `scripts/levels.gd` | Lighting, exits and interactive objects per location |
+| `scripts/level.gd` | Turns a Blender file plus that data into a playable place |
+| `scripts/puzzles/` | One file per puzzle |
+| `tools/blender/` | Python scripts that model everything |
+| `tests/` | Logic tests, reachability tests and a bot that plays the whole case |
+
+## Rebuild assets
+
+    tools/build_models.sh [name ...]                 # Blender models
+    uv run --with pillow --with numpy tools/make_decals.py
+    uv run --with numpy --with soundfile tools/audio/make_audio.py
+    python3 tools/fetch_textures.py                  # CC0 surface scans
+
+## Test
+
+    tools/test.sh                                    # about 10 seconds
+    tools/shots.sh OUT_DIR office:-1.6,-1.9,1.62:-28:-10
+
+Object names from Blender drive behaviour: `S_` solid, `B_` box collider, `C_` invisible collider, `N_` decoration, `P_` interactive, `H_` hidden until revealed.
+
+## Licences
+
+All models, printed items, sounds and music were made for this game. Third-party material:
+
+| Item | Licence |
+|---|---|
+| Surface textures, [Poly Haven](https://polyhaven.com) | CC0 |
+| Limelight | SIL OFL 1.1 |
+| Josefin Sans, and Quill Sans (a renamed fixed-weight copy of it) | SIL OFL 1.1 |
+| Special Elite | Apache-2.0 |

@@ -1,0 +1,319 @@
+extends Node
+## Test runner. Args after --: logic | reach LEVEL | play
+var fails := 0
+var checks := 0
+
+func ok(c: bool, what: String) -> void:
+	checks += 1
+	if not c:
+		fails += 1
+		print("  FAIL: ", what)
+
+func _ready() -> void:
+	Game.persist = false
+	var a := OS.get_cmdline_user_args()
+	get_tree().create_timer(55.0, true, false, true).timeout.connect(func():
+		print("RESULT %s: TIMED OUT at goal '%s'" % [" ".join(a), Game.goal()])
+		OS.kill(OS.get_process_id()))
+	match a[0]:
+		"logic": logic()
+		"reach": await reach(a[1])
+		"play": await play()
+	print("RESULT %s: %d checks, %d failed" % [" ".join(a), checks, fails])
+	Engine.time_scale = 1.0
+	get_tree().quit(1 if fails else 0)
+
+# ---------- logic ----------
+func logic() -> void:
+	var conds := []
+	for id in Story.CLUES:
+		var c: Dictionary = Story.CLUES[id]
+		if c.get("image", "") != "":
+			ok(ResourceLoader.exists("res://assets/decals/%s.png" % c.image), "image for " + id)
+		if c.has("model"):
+			ok(c.has("detail") and c.has("turn"), "turnable clue has a detail: " + id)
+	var items: Node = load("res://assets/models/items.glb").instantiate()
+	for id in Story.CLUES:
+		if Story.CLUES[id].has("model"):
+			ok(items.find_child(Story.CLUES[id].model, true, false) != null, "3D model for " + id)
+	items.free()
+	var clue_spots := {}
+	for l in Levels.DATA:
+		ok(ResourceLoader.exists("res://assets/models/%s.glb" % l), "model for " + l)
+		ok(Story.CATS.has(l), "cat line for " + l)
+		for s in Levels.DATA[l].spots:
+			conds += [s.get("if", ""), s.get("need", "")]
+			ok(not s.has("need") or s.has("no"), "locked spot explains itself: " + s.n)
+			var p: PackedStringArray = s.do.split(":", true, 2)
+			ok(p[0] in ["clue", "view", "say", "talk", "puzzle", "cat", "go"], "known action " + s.do)
+			match p[0]:
+				"clue":
+					ok(Story.CLUES.has(p[1]), "clue exists: " + p[1])
+					clue_spots[p[1]] = true
+				"view": ok(ResourceLoader.exists("res://assets/decals/%s.png" % p[1]), "view image " + p[1])
+				"puzzle": ok(ResourceLoader.exists("res://scripts/puzzles/%s.gd" % p[1]), "puzzle " + p[1])
+				"go":
+					ok(Levels.DATA.has(p[1]), "exit leads somewhere: " + p[1])
+					ok(p.size() < 3 or Levels.DATA[p[1]].spawn.has(p[2]), "arrival point exists: " + s.do)
+		for a in Levels.DATA[l].get("actors", []):
+			conds.append(a.get("if", ""))
+			ok(a.talk == "" or Story.TALK.has(a.talk), "dialogue " + a.talk)
+	for k in Story.TALK:
+		for t in Story.TALK[k].topics:
+			conds.append(t[1])
+			ok(t[2].size() > 0, "topic has lines: " + t[0])
+	for c in conds:
+		var k: String = c.trim_prefix("!")
+		if k.begins_with("clue:"):
+			ok(Story.CLUES.has(k.substr(5)), "condition refers to a real clue: " + c)
+	for id in Story.CLUES:
+		ok(clue_spots.has(id) or id in ["policy", "notice"], "clue can be found: " + id)
+	for s in Story.STEPS:
+		ok(s.hints.size() > 0, "goal has a hint: " + s.goal)
+	for q in Story.ACCUSE:
+		ok(q.answer in (Story.SUSPECTS if q.kind == "suspect" else Story.CLUES), "accusation answer exists")
+	ok(Story.ACCUSE[0].wrong.size() == Story.SUSPECTS.size() - 1, "every innocent suspect has an explanation")
+	# Puzzles
+	var sign = load("res://scripts/puzzles/sign.gd")
+	for m in 32:
+		var st := []
+		for i in 5:
+			st.append(bool(m & (1 << i)))
+		var r: Array = st
+		for i in sign.solve(st):
+			r = sign.flip(r, i)
+		ok(not r.has(false), "star sign solvable from state %d" % m)
+	ok(sign.solve(sign.START).size() in [2, 3, 4], "star sign start is neither trivial nor long: %s" % str(sign.solve(sign.START)))
+	print("  sign hint: ", sign.hint(sign.START))
+	var w: Puzzle = Puzzle.make("wires")
+	add_child(w)
+	ok(not w.powered.has("bulb"), "fuse box starts unsolved")
+	w.tiles = w.SOLVED.duplicate(true)
+	w.flow()
+	ok(w.powered.has("bulb"), "fuse box solution works")
+	w.free()
+	# Saving
+	Game.reset()
+	Game.add_clue("telegram")
+	ok(Game.step_index() == 1, "reading the telegram moves the case on")
+	for i in 5:
+		Game.next_hint()
+	ok(Game.hints_used == 3, "repeated hints are only counted once each")
+	var saved := JSON.stringify({"flags": Game.flags, "clues": Game.clues})
+	ok(JSON.parse_string(saved).clues == ["telegram"], "case survives a save")
+
+# ---------- can the player get to everything? ----------
+func reach(id: String) -> void:
+	Game.reset()
+	for f in ["torch", "power"]:
+		Game.flags[f] = true
+	var stages := [["torch", "power"], ["prints", "cabinet", "clue:case"], ["safe", "sign"]]
+	var dummy := Node3D.new()
+	add_child(dummy)
+	var lv := Level.new()
+	add_child(lv)
+	lv.build(id, dummy)
+	for i in 4:
+		await get_tree().physics_frame
+	var space := get_viewport().world_3d.direct_space_state
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.26
+	cap.height = 1.3
+	var start := Levels.v(Levels.DATA[id].spawn[""])
+	var STEP := 0.25
+	var seen := {}
+	var todo := [Vector2i.ZERO]
+	seen[Vector2i.ZERO] = _floor(space, start + Vector3.UP * 0.5)
+	while todo:
+		var c: Vector2i = todo.pop_back()
+		for d in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+			var n: Vector2i = c + d
+			if seen.has(n) or absi(n.x) > 130 or absi(n.y) > 130:
+				continue
+			var p := Vector3(start.x + n.x * STEP, seen[c] + 0.45, start.z + n.y * STEP)
+			var y := _floor(space, p)
+			if y == INF or absf(y - seen[c]) > 0.36:
+				continue
+			var q := PhysicsShapeQueryParameters3D.new()
+			q.shape = cap
+			q.collision_mask = 1 | 8
+			q.transform.origin = Vector3(p.x, y + 1.02, p.z)
+			if space.intersect_shape(q, 1).is_empty():
+				seen[n] = y
+				todo.append(n)
+	print("  %s: %.0f square metres walkable" % [id, seen.size() * STEP * STEP])
+	ok(seen.size() > 60, "room to walk about")
+	for from in Levels.DATA[id].spawn:
+		var s := Levels.v(Levels.DATA[id].spawn[from])
+		var k := Vector2i(roundi((s.x - start.x) / STEP), roundi((s.z - start.z) / STEP))
+		ok(seen.has(k), "arrival point '%s' connects to the rest of the level" % from)
+	var bodies := {}
+	for s in lv.data.spots:
+		bodies[s.n + " " + s.do] = s.body
+	for a in lv.actors:
+		bodies["actor " + a.who + str(a.position.round())] = a.collider()
+	# Every spot is tested in at least one state in which it is switched on.
+	var hit := {}
+	for stage in stages:
+		for f in stage:
+			if f.begins_with("clue:"):
+				Game.clues.append(f.substr(5))
+			else:
+				Game.flags[f] = true
+		await _sweep(lv, space, seen, start, STEP, bodies, hit)
+	for f in stages[0] + stages[1] + stages[2]:
+		Game.flags.erase(f)
+	Game.clues = []
+	await _sweep(lv, space, seen, start, STEP, bodies, hit)
+	Game.clues = ["gem", "case"]
+	await _sweep(lv, space, seen, start, STEP, bodies, hit)
+	for n in bodies:
+		ok(hit.has(n), "%s can be reached and seen" % n)
+
+func _sweep(lv: Level, space: PhysicsDirectSpaceState3D, seen: Dictionary, start: Vector3, step: float, bodies: Dictionary, hit: Dictionary) -> void:
+	lv.refresh()
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	for n in bodies:
+		if hit.has(n) or bodies[n].collision_layer == 0:
+			continue
+		var cs: CollisionShape3D = bodies[n].find_children("*", "CollisionShape3D", true, false)[0]
+		var t := cs.global_position
+		for c in seen:
+			var eye := Vector3(start.x + c.x * step, seen[c] + 1.62, start.z + c.y * step)
+			if eye.distance_to(t) > Player.REACH + 0.2:
+				continue
+			var q := PhysicsRayQueryParameters3D.create(eye, eye + (t - eye).normalized() * Player.REACH, 3)
+			var r := space.intersect_ray(q)
+			if r and r.collider == bodies[n]:
+				hit[n] = true
+				break
+
+func _floor(space: PhysicsDirectSpaceState3D, p: Vector3) -> float:
+	var r := space.intersect_ray(PhysicsRayQueryParameters3D.create(p, p + Vector3.DOWN * 1.2, 1))
+	return r.position.y if r else INF
+
+# ---------- a bot plays the whole case ----------
+var main: Main
+func play() -> void:
+	Engine.time_scale = 8.0
+	main = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await frames(5)
+	main.new_case()
+	_helper()
+	await until(func(): return not main.busy and main.level and main.level.id == "office")
+	await do("P_exit_door", false)
+	ok(main.level.id == "office", "door stays shut until you have the torch")
+	await do("P_telegram"); await do("P_newspaper"); await do("P_drawer"); await do("P_cat"); await do("P_exit_door")
+	ok(main.level.id == "street", "reached the street")
+	await do("P_front_door", false)
+	ok(main.level.id == "street", "theatre is locked without power")
+	await do("dot"); await do("P_fusebox"); await do("P_timer"); await do("P_watch"); await do("P_cat"); await do("P_front_door")
+	ok(main.level.id == "theatre", "reached the theatre")
+	await do("finch"); await do("P_case"); await do("P_lightplot"); await do("P_lightdesk"); await do("P_print"); await do("P_cat"); await do("P_backstage_door")
+	ok(main.level.id == "backstage", "reached backstage")
+	await do("P_roof_door", false)
+	ok(main.level.id == "backstage", "roof is locked without the key")
+	await do("zoltan"); await do("P_poster_zoltan"); await do("P_cabinet_door"); await do("P_callsheet"); await do("vivienne"); await do("P_vivkey"); await do("P_clocks"); await do("P_safenote"); await do("P_safe"); await do("P_cat"); await do("P_roof_door")
+	ok(main.level.id == "rooftop", "reached the roof")
+	await do("P_signpanel"); await do("P_gemlamp"); await do("P_cat"); await do("P_down_door"); await do("P_theatre_door")
+	ok(main.level.id == "theatre", "back to the stage")
+	ok(Game.step_index() == Story.STEPS.size() - 1, "only the accusation is left, but goal is: " + Game.goal())
+	await do("finch")
+	await until(func(): return Game.flag("solved"))
+	ok(Game.flag("solved"), "case solved")
+	ok(Game.cats.size() == 5, "all five cats found")
+	ok(Game.clues.size() == Story.CLUES.size(), "all clues collected: %d" % Game.clues.size())
+	ok(Game.mistakes == 1, "one deliberate wrong guess was counted")
+
+func frames(n: int) -> void:
+	for i in n:
+		await get_tree().process_frame
+
+func until(f: Callable, limit := 4000) -> void:
+	var n := 0
+	while not f.call() and n < limit:
+		n += 1
+		await get_tree().process_frame
+	ok(n < limit, "waited too long (goal: %s)" % Game.goal())
+
+func do(what: String, enabled := true) -> void:
+	await until(func(): return not main.busy)
+	var spot = null
+	for s in main.level.data.spots:
+		if s.n == what:
+			ok(s.body.collision_layer != 0, what + " is switched on")
+			spot = s
+	for a in main.level.actors:
+		if a.who == what and a.visible:
+			spot = a.collider().get_meta("spot")
+	ok(spot != null, "found " + what)
+	if spot == null:
+		return
+	ok(not enabled or Game.check(spot.get("need", "")), what + " is unlocked")
+	main.use(spot)
+	await frames(3)
+	await until(func(): return not main.busy or Game.flag("solved"))
+
+## Presses whatever a player would: advances text, turns objects, solves puzzles.
+func _helper() -> void:
+	var asked := {}
+	var guessed := false
+	while is_instance_valid(main):
+		await get_tree().process_frame
+		var m := main.ui.modal
+		main.ui._skip = true
+		main.ui.advanced.emit()
+		if not is_instance_valid(m) or m.is_queued_for_deletion():
+			continue
+		if m is Inspector:
+			if not m.found:
+				m._pivot.global_basis = Basis(Quaternion((m.clue.turn as Vector3).normalized(), Vector3.BACK))
+			else:
+				m._close()
+		elif m is Puzzle and not m.done:
+			match m.get_script().resource_path.get_file():
+				"drawer.gd":
+					for i in 3:
+						if m.digits[i] != m.ANSWER[i]: m.turn(i, 1); break
+				"wires.gd":
+					var turned := false
+					for y in m.H:
+						for x in m.W:
+							if not turned and not m.done and m.tiles[y][x] != m.SOLVED[y][x]:
+								m.rotate_tile(x, y)
+								turned = true
+				"lights.gd":
+					m.move(1.0, "r"); m.move(1.0, "b")
+				"suits.gd":
+					for i in 4:
+						if m.at[i] != m.ANSWER[i]: m.turn(i); break
+				"safe.gd":
+					if m.value != m.ANSWER[m.entered.size()]: m.nudge(1)
+					else: m.enter()
+				"sign.gd":
+					var s: Array = m.solve(m.on)
+					if s: m.press(s[0])
+		else:
+			var buttons := m.find_children("*", "Button", true, false).filter(func(b): return not b.is_queued_for_deletion())
+			if buttons.is_empty():
+				continue
+			var texts := buttons.map(func(b): return b.text)
+			if "I need to think about it" in texts:
+				var want := {"Who took": Story.SUSPECTS.finch.name, "How did": Story.CLUES.timer.name, "What shows": Story.CLUES.footprints.name, "Why did": Story.CLUES.notice.name}
+				for l in m.find_children("*", "Label", true, false):
+					for k in want:
+						if l.text.begins_with(k):
+							var pick: String = want[k]
+							if k == "Who took" and not guessed:
+								pick = Story.SUSPECTS.zoltan.name
+								guessed = true
+							buttons[texts.find(pick)].pressed.emit()
+							break
+			elif "Goodbye" in texts:
+				var i := 0
+				while i < texts.size() - 1 and asked.has(texts[i].trim_suffix("  ●")):
+					i += 1
+				asked[texts[i].trim_suffix("  ●")] = true
+				buttons[i].pressed.emit()
