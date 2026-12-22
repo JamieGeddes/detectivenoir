@@ -104,9 +104,15 @@ func go(id: String, from := "") -> void:
 		"backstage": "The glowing trail runs down the corridor. Somebody was in a hurry.",
 		"rooftop": "The rain has stopped. And there's the old star sign, dark as a coal cellar.",
 	}
+	# Following the trail counts as noticing it: the clue is needed to close the case.
+	var trail := id == "backstage" and Game.flag("prints") and not Game.check("clue:footprints")
+	if trail:
+		Game.add_clue("footprints")
 	if not Game.flag("seen:" + id):
 		Game.set_flag("seen:" + id)
 		ui.subtitle(intro[id], 6.0)
+	elif trail:
+		ui.subtitle("Those glowing footprints came through here. That's going in my notebook.", 6.0)
 	elif id == "theatre" and Game.check("clue:gem") and not Game.flag("solved"):
 		ui.subtitle("Everyone's on the stage. Time to tell them how it was done.", 6.0)
 
