@@ -86,6 +86,7 @@ func go(id: String, from := "") -> void:
 	var s: Array = d.spawn.get(from, d.spawn[""])
 	player.place(Levels.v(s), s[3])
 	player.surface = d.surface
+	player.raised = d.get("raised", [])
 	player.cam.make_current()
 	player.cam.fov = 72
 	player.torch.visible = false

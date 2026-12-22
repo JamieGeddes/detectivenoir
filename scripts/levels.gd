@@ -71,7 +71,7 @@ const DATA := {
 		],
 	},
 	"theatre": {
-		"name": "The Meridian Theatre", "spawn": {"": [0, -10.6, 0, 0], "backstage": [7.9, 7.7, 1.02, 100]}, "surface": "carpet", "stage_y": 2.6, "music": "theatre", "amb": "", "amb_db": -20.0,
+		"name": "The Meridian Theatre", "spawn": {"": [0, -10.6, 0, 0], "backstage": [7.9, 7.7, 1.02, 100]}, "surface": "carpet", "raised": [0.9, "wood"], "music": "theatre", "amb": "", "amb_db": -20.0,
 		"ambient": [Color(0.75, 0.6, 0.55), 0.5], "fog": 0.018, "exposure": 1.1, "probe": [[0, 0, 4.5], [18, 25, 9.5]],
 		"lights": [
 			["omni", [0, -3.5, 6.6], Color(1.0, 0.8, 0.56), 17.0, 17.0, {"shadow": true, "fog": 0.7}],
