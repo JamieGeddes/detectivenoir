@@ -314,6 +314,33 @@ func resume() -> void:
 	ok(main.level.id == "office", "door stays shut until the telegram is read")
 	await do("P_telegram"); await do("P_exit_door")
 	ok(main.level.id == "street", "door opens with telegram and torch")
+	# "New case" asks first, but only when there is a saved case to lose.
+	var started := [0]
+	var begin := func(): started[0] += 1
+	var click := func(text: String):
+		for b in main.ui.modal.find_children("*", "Button", true, false):
+			if b.text == text:
+				b.pressed.emit()
+				return
+		ok(false, "button on screen: " + text)
+	main.ui.title(begin, begin, true)
+	click.call("New case")
+	await frames(3)
+	ok(started[0] == 0, "new case waits for an answer when there is a save")
+	ok(get_viewport().gui_get_focus_owner().text == "Keep my saved case", "the safe answer is selected")
+	for down in [true, false]:
+		var esc := InputEventKey.new()
+		esc.keycode = KEY_ESCAPE
+		esc.pressed = down
+		Input.parse_input_event(esc)
+		await frames(3)
+	ok(started[0] == 0, "Esc does not start a new case")
+	click.call("New case")
+	click.call("Start a new case")
+	ok(started[0] == 1, "saying yes starts it")
+	main.ui.title(begin, begin, false)
+	click.call("New case")
+	ok(started[0] == 2, "no question when there is nothing to lose")
 	# Continue from the title screen: the goal on screen must match the case.
 	var saved := _saved()
 	main.show_title()
@@ -327,6 +354,10 @@ func resume() -> void:
 	ok(not Game.check("clue:case"), "case waits until Finch has been met")
 	await do("finch"); await do("P_case")
 	ok(Game.check("clue:case"), "case can be examined after meeting Finch")
+	# Boards on the stage, carpet in the stalls and on the steps up.
+	for p in [[[0, -4, 0.02], "carpet"], [[6.2, 3.1, 0.55], "carpet"], [[0, 5.0, 1.02], "wood"]]:
+		main.player.place(Levels.v(p[0]), 0)
+		ok(main.player.underfoot() == p[1], "footsteps at %s sound like %s" % p)
 	# Close the game the moment the safe opens, before its papers are read.
 	Game.set_flag("prints")
 	await main.go("backstage")

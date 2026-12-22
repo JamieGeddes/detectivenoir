@@ -385,7 +385,7 @@ func accuse(on_line: Callable) -> bool:
 
 
 # ---------- menus ----------
-func title(on_new: Callable, on_continue: Callable) -> void:
+func title(on_new: Callable, on_continue: Callable, saved := Game.has_save()) -> void:
 	var c := _screen(0.0)
 	var col := Kit.vbox(14)
 	var a := Kit.label("THE MIDNIGHT STAR", 96, Kit.GOLD, "Limelight-Regular")
@@ -401,14 +401,37 @@ func title(on_new: Callable, on_continue: Callable) -> void:
 	c.add_child(Kit.centred(col, 0.13))
 	var m := Kit.vbox(12)
 	m.custom_minimum_size.x = 360
-	if Game.has_save():
+	var again := func(): title(on_new, on_continue, saved)
+	if saved:
 		m.add_child(Kit.button("Continue the case", on_continue, 28))
-	m.add_child(Kit.button("New case", on_new, 28))
-	m.add_child(Kit.button("Settings", func(): settings(func(): title(on_new, on_continue)), 28))
+	m.add_child(Kit.button("New case", confirm_new.bind(on_new, again) if saved else on_new, 28))
+	m.add_child(Kit.button("Settings", func(): settings(again), 28))
 	m.add_child(Kit.button("Quit", func(): get_tree().quit(), 28))
 	c.add_child(Kit.centred(m, 0.94))
 	open(c)
 	m.get_child(0).grab_focus.call_deferred()
+
+
+## Starting again replaces the only save, so check first.
+func confirm_new(on_new: Callable, on_back: Callable) -> void:
+	var c := _screen(0.6)
+	var panel := PanelContainer.new()
+	var m := Kit.vbox(16)
+	m.custom_minimum_size.x = 620
+	panel.add_child(m)
+	m.add_child(Kit.label("Start a new case?", 40, Kit.GOLD, "Limelight-Regular"))
+	m.add_child(Kit.wrap(Kit.label("This replaces your saved case. You can't get it back.", 25), 620))
+	var keep := Kit.button("Keep my saved case", on_back, 26)
+	var esc := InputEventAction.new()
+	esc.action = "ui_cancel"
+	keep.shortcut = Shortcut.new()
+	keep.shortcut.events = [esc]
+	keep.shortcut_in_tooltip = false
+	m.add_child(keep)
+	m.add_child(Kit.button("Start a new case", on_new, 26))
+	c.add_child(Kit.centred(panel))
+	open(c)
+	keep.grab_focus.call_deferred()
 
 
 func pause_menu(on_resume: Callable, on_title: Callable) -> void:

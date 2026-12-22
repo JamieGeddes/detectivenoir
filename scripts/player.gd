@@ -11,6 +11,7 @@ var target: Node = null
 var cam := Camera3D.new()
 var torch := SpotLight3D.new()
 var surface := "wood"
+var raised := [] ## [height, surface] for a stage or similar above the main floor.
 var _pitch := 0.0
 var _bob := 0.0
 var _fov := 72.0
@@ -97,7 +98,11 @@ func _physics_process(dt: float) -> void:
 		var before := _bob
 		_bob += dt * speed * 2.05
 		if floorf(before / PI) != floorf(_bob / PI):
-			Sfx.step(surface)
+			Sfx.step(underfoot())
+
+
+func underfoot() -> String:
+	return raised[1] if raised and global_position.y > raised[0] else surface
 
 
 ## Lift the player on to kerbs and stairs that a round-bottomed capsule would snag on.
