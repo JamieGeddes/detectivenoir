@@ -1,8 +1,25 @@
 # The Midnight Star
 
+**[Play it in your browser](https://jamiegeddes.github.io/detectivenoir/)**
+
+[![Title screen: the Meridian Theatre on a rainy night](docs/screenshots/title.jpg)](https://jamiegeddes.github.io/detectivenoir/)
+
 A family-friendly detective noir mystery in first person, built with Godot 4.7 and Blender 5.2.
 
 New Albery, 1947. A famous sapphire vanishes from the Meridian Theatre during a one-minute blackout. You are Detective Quill. Explore five locations, question four suspects, solve six puzzles and name the culprit.
+
+## Screenshots
+
+| | |
+|---|---|
+| ![The theatre entrance on Mercury Street in the rain](docs/screenshots/street.jpg) | ![Rows of red seats facing the stage](docs/screenshots/theatre.jpg) |
+| Mercury Street | The Meridian Theatre |
+| ![A desk by a window in a dark, book-lined office](docs/screenshots/office.jpg) | ![The office in black and white with clues glowing gold](docs/screenshots/detectives_eye.jpg) |
+| Quill's office | The Detective's Eye |
+| ![The Great Zoltan, with a choice of questions to ask](docs/screenshots/interview.jpg) | ![A grid of wire tiles between a battery and a bulb](docs/screenshots/puzzle.jpg) |
+| Questioning a suspect | Mending the fuse box |
+
+Taken from the desktop version; lighting differs slightly in the browser.
 
 ## Play
 
