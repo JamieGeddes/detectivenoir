@@ -1,5 +1,5 @@
 extends Node
-## Test runner. Args after --: logic | reach LEVEL | play
+## Test runner. Args after --: logic | reach LEVEL | play | resume
 var fails := 0
 var checks := 0
 
@@ -19,6 +19,7 @@ func _ready() -> void:
 		"logic": logic()
 		"reach": await reach(a[1])
 		"play": await play()
+		"resume": await resume()
 	print("RESULT %s: %d checks, %d failed" % [" ".join(a), checks, fails])
 	Engine.time_scale = 1.0
 	get_tree().quit(1 if fails else 0)
@@ -63,9 +64,10 @@ func logic() -> void:
 			conds.append(t[1])
 			ok(t[2].size() > 0, "topic has lines: " + t[0])
 	for c in conds:
-		var k: String = c.trim_prefix("!")
-		if k.begins_with("clue:"):
-			ok(Story.CLUES.has(k.substr(5)), "condition refers to a real clue: " + c)
+		for part in c.split(" & "):
+			var k: String = part.trim_prefix("!")
+			if k.begins_with("clue:"):
+				ok(Story.CLUES.has(k.substr(5)), "condition refers to a real clue: " + c)
 	for id in Story.CLUES:
 		ok(clue_spots.has(id) or id in ["policy", "notice"], "clue can be found: " + id)
 	for s in Story.STEPS:
@@ -101,6 +103,19 @@ func logic() -> void:
 	ok(Game.hints_used == 3, "repeated hints are only counted once each")
 	var saved := JSON.stringify({"flags": Game.flags, "clues": Game.clues})
 	ok(JSON.parse_string(saved).clues == ["telegram"], "case survives a save")
+	Game.reset()
+	ok(not Game.check("clue:telegram & torch"), "joined condition: neither")
+	Game.flags["torch"] = true
+	ok(not Game.check("clue:telegram & torch"), "joined condition: only one")
+	Game.clues = ["telegram"]
+	ok(Game.check("clue:telegram & torch"), "joined condition: both")
+	# Saves from before these steps were compulsory.
+	Game.restore({"flags": {"torch": true, "at:street": true}, "clues": ["watch"], "level": "street"})
+	ok(Game.check("clue:telegram"), "old save past the office gets the telegram")
+	Game.restore({"flags": {"at:theatre": true}, "clues": ["gem"], "level": "rooftop"})
+	ok(Game.flag("met:finch"), "old save with the gem is not sent to speak to Finch")
+	Game.restore({"flags": {}, "clues": [], "level": "office"})
+	ok(Game.clues.is_empty() and Game.flags.is_empty(), "a fresh save is left alone")
 
 # ---------- can the player get to everything? ----------
 func reach(id: String) -> void:
@@ -278,6 +293,50 @@ func play() -> void:
 	ok(Game.cats.size() == 5, "all five cats found")
 	ok(Game.clues.size() == Story.CLUES.size(), "all clues collected: %d" % Game.clues.size())
 	ok(Game.mistakes == 1, "one deliberate wrong guess was counted")
+
+## Out-of-order play, and picking a case up again part way through.
+func resume() -> void:
+	Engine.time_scale = 8.0
+	main = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await frames(5)
+	_helper()
+	Game.reset()
+	await main.go("office")
+	await do("P_drawer")
+	await do("P_exit_door", false)
+	ok(main.level.id == "office", "door stays shut until the telegram is read")
+	await do("P_telegram"); await do("P_exit_door")
+	ok(main.level.id == "street", "door opens with telegram and torch")
+	# Continue from the title screen: the goal on screen must match the case.
+	var saved := _saved()
+	main.show_title()
+	main.ui.refresh_goal()
+	ok(Game.restore(saved), "save loads")
+	await main.go(Game.level)
+	ok(Game.goal() != "" and main.ui._goal.text.ends_with(Game.goal()), "continued case shows the right goal: " + main.ui._goal.text)
+	Game.set_flag("power")
+	await main.go("theatre")
+	await do("P_case", false)
+	ok(not Game.check("clue:case"), "case waits until Finch has been met")
+	await do("finch"); await do("P_case")
+	ok(Game.check("clue:case"), "case can be examined after meeting Finch")
+	# Close the game the moment the safe opens, before its papers are read.
+	Game.set_flag("prints")
+	await main.go("backstage")
+	var at_safe := [{}]
+	var grab := func():
+		if Game.flag("safe") and at_safe[0].is_empty():
+			at_safe[0] = _saved()
+	Game.changed.connect(grab)
+	await do("P_safe")
+	Game.changed.disconnect(grab)
+	ok(at_safe[0].get("clues", ["policy"]).count("policy") == 0, "saved before the papers were read")
+	Game.restore(at_safe[0])
+	ok(Game.check("clue:policy & clue:notice"), "papers from the safe are not lost")
+
+func _saved() -> Dictionary:
+	return JSON.parse_string(JSON.stringify(Game.snapshot()))
 
 func frames(n: int) -> void:
 	for i in n:

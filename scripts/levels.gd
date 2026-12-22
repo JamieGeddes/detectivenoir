@@ -29,7 +29,7 @@ const DATA := {
 			{"n": "P_drawer", "label": "Desk drawer", "do": "puzzle:drawer", "if": "!torch"},
 			{"n": "P_wall_clock", "label": "Look at the clock", "do": "say:Stopped at 3:45, and it has been for years. At least it's right twice a day."},
 			{"n": "P_phone", "label": "Pick up the telephone", "do": "say:Dead line. The storm must have got the wires. No wonder Finch sent a telegram."},
-			{"n": "P_exit_door", "label": "Leave for the theatre", "do": "go:street", "need": "torch", "no": "I should read that telegram and find my torch first."},
+			{"n": "P_exit_door", "label": "Leave for the theatre", "do": "go:street", "need": "clue:telegram & torch", "no": "I should read that telegram and find my torch first."},
 			{"n": "P_cat", "label": "Stroke the cat", "do": "cat"},
 		],
 	},
@@ -101,7 +101,7 @@ const DATA := {
 			{"who": "dot", "talk": "", "at": [2.4, 4.6, 1], "yaw": -14, "if": "clue:gem"},
 		],
 		"spots": [
-			{"n": "P_case", "label": "Examine the empty case", "do": "clue:case", "if": "!clue:gem"},
+			{"n": "P_case", "label": "Examine the empty case", "do": "clue:case", "if": "!clue:gem", "need": "met:finch", "no": "I should speak to Mr Finch before I touch anything. He's by the stage."},
 			{"n": "P_lightdesk", "label": "Use the lighting desk", "do": "puzzle:lights", "if": "!prints", "need": "clue:case", "no": "Dot's lighting desk. I'll come back when I know what I'm looking for."},
 			{"n": "P_lightplot", "label": "Read the lighting plot", "do": "view:lightplot:Dot's colour notes. 'Red + Blue = Moondust!'"},
 			{"n": "P_print", "label": "Examine the glowing footprints", "do": "clue:footprints", "if": "prints"},
