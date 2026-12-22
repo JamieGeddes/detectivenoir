@@ -22,7 +22,7 @@ def head_pos(d, f):
     for s in (-1, 1):
         fr -= .013 * G(d, (s * .42, -.9, .12), (.17, .5, .13)); fr += .008 * f.get("cheek", 1) * G(d, (s * .52, -.8, -.2), (.2, .5, .18)); fr += .004 * G(d, (s * .4, -.88, .32), (.24, .5, .08))
     lp = f.get("lips", 1.0)
-    fr += .0075 * lp * G(d, (0, -.93, -.33), (.24, .5, .035)) + .009 * lp * G(d, (0, -.9, -.44), (.2, .5, .045)) - .004 * G(d, (0, -.92, -.385), (.26, .5, .018)) - .004 * G(d, (0, -.85, -.55), (.25, .5, .06))
+    fr += .008 * lp * G(d, (0, -.92, -.385), (.25, .5, .1)) - .004 * G(d, (0, -.85, -.55), (.25, .5, .06))
     fr += .011 * f.get("chin", 1) * G(d, (0, -.72, -.75), (.22, .5, .14))
     p[1] -= fr
     return p
@@ -60,14 +60,53 @@ def shell(f, fn, m, colour=None, seg=88, rings=60):
 def smooth(e0, e1, x): t = max(0, min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t)
 
 
+def face_y(f, x, z):
+    """Depth of the front of the face at (x, z), below the eyes."""
+    dz = z / (f.get("len", .112) * 1.04)
+    dx = x / (f.get("w", .083) * (1 - f.get("jaw", .3) * max(0, -dz) ** 1.6))
+    return head_pos((dx, -math.sqrt(max(0, 1 - dx * dx - dz * dz)), dz), f)[1]
+
+
+def mouth(name, f):
+    """Two lips and the dark between them, lying on the face. Shape key "open" drops the lower lip."""
+    W, k, cols, rows = f.get("mouth", .019), f.get("lips", 1.0), 24, 6
+    line = -.385 * f.get("len", .112) * 1.04
+    def point(part, u, v, o):
+        full = max(0, 1 - u * u); x = u * W * (1 - .15 * o)
+        top = line + .0016 * u * u; low = top - (.0006 + .0125 * o) * full ** .5
+        if part == "gap": z, lift = top + (low - top) * v, .0004 + .0016 * full ** .5
+        else:
+            bow_ = .82 + .36 * math.exp(-((abs(u) - .3) / .17) ** 2)
+            z = top + .0052 * k * bow_ * full ** .75 * v if part == "upper" else low - .0062 * k * full ** .6 * v
+            lift = .0034 * k * full ** .5 * sin(pi * (.22 + .78 * v)) + .0004 - .0012 * v
+        return Vector((x, face_y(f, x, z) - lift, z))
+    parts = ("upper", "lower", "gap")
+    keys = [(p, i, j) for p in parts for i in range(cols + 1) for j in range(rows + 1)]
+    at = {c: n for n, c in enumerate(keys)}
+    where = lambda o: [point(p, 2 * i / cols - 1, j / rows, o) for p, i, j in keys]
+    faces, slots = [], []
+    for p in parts:
+        for i in range(cols):
+            for j in range(rows):
+                q = [at[p, i, j], at[p, i + 1, j], at[p, i + 1, j + 1], at[p, i, j + 1]]
+                faces.append(q if p == "upper" else q[::-1]); slots.append(int(p == "gap"))
+    me = bpy.data.meshes.new(name + "_mouth"); me.from_pydata(where(0), [], faces)
+    me.materials.append(mat("c_" + f.get("lip", "a85a4c") + "_38_0")); me.materials.append(mat("c_2a0a0a_70_0"))
+    for poly, s in zip(me.polygons, slots): poly.material_index, poly.use_smooth = s, True
+    nb.cube_uv(me)
+    ob = bpy.data.objects.new(name + "_mouth", me); bpy.context.scene.collection.objects.link(ob)
+    ob.shape_key_add(name="Basis"); key = ob.shape_key_add(name="open")
+    for n, p in enumerate(where(1)): key.data[n].co = p
+    return ob
+
+
 ER = .0188
 
 
 def head(name, f, extra, z):
-    sk, lip = hexc(f["skin"]), hexc(f.get("lip", "a85a4c"))
+    sk = hexc(f["skin"])
     def col(d):
         c = sk; bl = sum(G(d, (s * .55, -.8, -.2), (.22, .5, .2)) for s in (-1, 1)); c = mix(c, (sk[0], sk[1] * .72, sk[2] * .68), .45 * bl); c = mix(c, (sk[0], sk[1] * .75, sk[2] * .7), .35 * G(d, (0, -1, -.1), (.14, .5, .1)))
-        L = max(G(d, (0, -.93, -.33), (.27, .6, .045)), G(d, (0, -.9, -.44), (.22, .6, .052))); c = mix(c, lip, smooth(.35, .7, L))
         for s in (-1, 1): c = mix(c, hexc(f.get("shadow", "7a4a3c")), .55 * smooth(.35, 1, G(d, (s * .42, -.88, .2), (.18, .6, .085))))
         return c
     E = [(s * .0345, -.0705, .0145) for s in (-1, 1)]
@@ -85,8 +124,7 @@ def head(name, f, extra, z):
         extra(f)
     with group(name + "_lids", (0, 0, 0)) as LD:
         for ex, ey, ez in E: sphere(ER + .0016, (ex, ey, ez), "c_" + f.get("lid", f["skin"]) + "_55_0", seg=20)
-    with group(name + "_mouth", (0, 0, 0)) as MO: sphere(.017, (0, 0, 0), "c_2a0a0a_50_0", (1.0, .32, .6), 18)
-    LD.ob.parent = H.ob; MO.ob.parent = H.ob; MO.ob.location = (0, -.0895 * 1 - .002, -.0435)
+    LD.ob.parent = H.ob; mouth(name, f).parent = H.ob
 
 
 def hand(p, dirv, m, side=1, curl=.5, up=(0, 0, 1)):
@@ -235,4 +273,4 @@ def dot_x(f):
     grid(lambda u, v: ((u - .5) * .15 * (1 - .1 * v), -.076 - (.055 * v + .012) * cos((u - .5) * 2.4) + .03 * abs(u - .5), .06 - .016 * v - .05 * (u - .5) ** 2), 16, 6, cp, angle=180)
     for x, z in ((-.03, -.018), (-.038, -.012), (-.045, -.02), (.03, -.018), (.038, -.012), (.045, -.02)): sphere(.0015, (x, -.0905 + abs(x) * .16, z), "c_5a3424_60_0", seg=6)
 head("dot", {"skin": SK, "lid": "6f452e", "iris": "3a2010", "hair": "1a100c", "w": .083, "jaw": .24, "nose": .82, "chin": .8, "cheek": 1.3, "lips": 1.2, "lip": "8a4038", "brow": .0036, "arch": 1.2, "shadow": "5f3a28"}, dot_x, 1.525)
-export("characters", morph=False)
+export("characters", morph=True)
