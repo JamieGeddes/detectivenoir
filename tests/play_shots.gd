@@ -71,6 +71,24 @@ func _ready() -> void:
 				DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 				await get_tree().create_timer(2.2).timeout
 				print("PERF ", l, " fps=", Engine.get_frames_per_second(), " draws=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
+		"train1", "train2":
+			Story.use("nightingale")
+			var all := Story.CLUES.keys()
+			await enter("dining", ["torch", "power", "luggage", "met:professor", "met:clara", "met:blythe", "met:pike"], all.slice(0, 5))
+			if a[1] == "train1":
+				for p in ["luggage", "valves", "signal", "punches", "timeline", "piano"]:
+					main.puzzle(p); await snap(p); main.ui.modal.closed.emit()
+					await get_tree().create_timer(0.3).timeout
+				main.hold(); main.ui.choose_case(func(_s): pass, func(): pass); await snap("choose")
+			else:
+				for w in [["professor", [4.6, 0.0]], ["clara", [10.8, -0.1]], ["blythe", [8.2, 0.1]]]:
+					main.player.place(Levels.v([w[1][0], w[1][1], 0]), 0); main.talk(w[0]); await get_tree().create_timer(1.0).timeout; await snap("talk_" + w[0]); main.ui.close()
+				for c in ["case", "photo", "bird"]:
+					main.inspect(c); await snap("item_" + c)
+					main.ui.modal._pivot.global_basis = Basis(Quaternion((main.ui.modal.clue.turn as Vector3).normalized(), Vector3.BACK)); await snap("item_%s_turned" % c); main.ui.modal._close()
+					await get_tree().create_timer(0.3).timeout
+				await enter("sleeper", ["torch", "power", "met:pike"], [])
+				main.player.place(Levels.v([14.75, -0.2, 0]), 0); main.talk("pike"); await get_tree().create_timer(1.0).timeout; await snap("talk_pike")
 		"d":
 			await enter("rooftop", ["torch", "power", "prints", "cabinet", "safe"], [])
 			main.puzzle("sign"); await snap("sign"); main.ui.modal.closed.emit()

@@ -42,6 +42,12 @@ const RELIEFS := {
 	"silk_blue": ["jacquard", 0.3, Color(0.05, 0.16, 0.36), 0.38, 0.0],
 	"gown": ["jacquard", 0.25, Color(0.02, 0.24, 0.3), 0.34, 0.15],
 	"wool_dark": ["velvet", 0.3, Color(0.03, 0.03, 0.036), 0.9, 0.0],
+	"snow": ["plaster", 3.0, Color(0.72, 0.77, 0.86), 0.8, 0.0],
+	"comet_blue": ["plaster", 1.4, Color(0.025, 0.075, 0.17), 0.24, 0.2],
+	"loco_black": ["plaster", 0.9, Color(0.022, 0.024, 0.028), 0.34, 0.5],
+	"copper": ["plaster", 0.4, Color(0.85, 0.42, 0.26), 0.3, 0.95],
+	"velvet_blue": ["velvet", 0.4, Color(0.06, 0.12, 0.3), 0.9, 0.0],
+	"linen": ["velvet", 0.3, Color(0.7, 0.67, 0.6), 0.95, 0.0],
 	"cat_fur": ["velvet", 0.12, Color(0.03, 0.028, 0.03), 0.65, 0.0],
 }
 const PLAIN := {
@@ -61,9 +67,10 @@ const EMIT := {
 	"em_shop": [Color(1.0, 0.62, 0.3), 0.28], "em_headlamp": [Color(1.0, 0.92, 0.75), 0.6],
 	"em_sign": [Color(1.0, 0.9, 0.7), 1.4], "em_marquee": [Color(1.0, 0.88, 0.66), 0.95],
 	"em_moonwin": [Color(0.16, 0.24, 0.42), 0.9],
+	"em_fire": [Color(1.0, 0.32, 0.06), 5.0], "em_flame": [Color(1.0, 0.72, 0.3), 7.0],
 	"em_exit": [Color(0.2, 1.0, 0.45), 1.6], "em_white": [Color(1.0, 0.95, 0.85), 3.0],
 }
-const DECAL_TILE := {"wallpaper": 1.25, "carpet_deco": 0.7}
+const DECAL_TILE := {"wallpaper": 1.25, "carpet_deco": 0.7, "carpet_train": 0.8}
 
 
 static func fetch(n: String) -> Material:

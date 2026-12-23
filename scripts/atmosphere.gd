@@ -51,7 +51,7 @@ func setup(data: Dictionary, env: Environment, lights: Array[Light3D]) -> void:
 			for m in _targets:
 				m.set_shader_parameter("moon_col", Vector3(c.r, c.g, c.b))
 				m.set_shader_parameter("moon_dir", -l.global_basis.z)
-	_mat.set_shader_parameter("wet", 1.0 if data.get("outdoor", false) else 0.0)
+	_mat.set_shader_parameter("wet", 1.0 if data.get("outdoor", false) and not data.get("snow", false) else 0.0)
 	_mat.set_shader_parameter("rain", 1.0 if data.get("rain", false) else 0.35)
 	_mat.set_shader_parameter("puddle_road", 0.62)
 	apply_quality()

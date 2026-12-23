@@ -148,7 +148,7 @@ func reset() -> void:
 	hints_used = 0
 	mistakes = 0
 	hint_level = 0
-	level = "office"
+	level = Story.INFO.levels[0]
 
 
 ## Case 1 keeps the name used when there was only one save.
@@ -161,7 +161,7 @@ func cases() -> Dictionary:
 	var all := {}
 	for n in range(1, MAX_CASES + 1):
 		var d = _read(_path(n))
-		if d is Dictionary and Levels.DATA.has(d.get("level", "office")):
+		if d is Dictionary and Story.BOOKS.has(d.get("case", "star")) and d.get("level", "office") in Story.BOOKS[d.get("case", "star")].INFO.levels:
 			if not d.has("saved"):
 				d.saved = FileAccess.get_modified_time(_path(n))
 			all[n] = d
@@ -198,7 +198,7 @@ func save_game() -> void:
 
 
 func snapshot() -> Dictionary:
-	return {"flags": flags, "clues": clues, "cats": cats, "hints": hints_used, "mistakes": mistakes, "level": level}
+	return {"case": Story.INFO.id, "flags": flags, "clues": clues, "cats": cats, "hints": hints_used, "mistakes": mistakes, "level": level}
 
 
 func load_game(n: int) -> bool:
@@ -210,15 +210,19 @@ func load_game(n: int) -> bool:
 
 
 func restore(d: Dictionary) -> bool:
+	Story.use(d.get("case", "star")) # Older saves were all of the first case.
 	reset()
 	flags = d.get("flags", {})
 	clues = d.get("clues", []).filter(func(c): return Story.CLUES.has(c))
 	cats = d.get("cats", [])
 	hints_used = int(d.get("hints", 0))
 	mistakes = int(d.get("mistakes", 0))
-	level = d.get("level", "office")
-	_repair()
-	return Levels.DATA.has(level)
+	level = d.get("level", level)
+	if Story.INFO.id == "star":
+		_repair()
+	else:
+		_repair_train()
+	return level in Story.INFO.levels
 
 
 ## Fill in anything the player has gone past and can no longer reach.
@@ -233,6 +237,13 @@ func _repair() -> void:
 		clues.push_front("telegram")
 	if "gem" in clues:
 		flags["met:finch"] = true
+
+
+## The game was closed after a puzzle was solved, before the clue it leads to was read.
+func _repair_train() -> void:
+	for p in [["punches", "punchlist"], ["song", "bird"]]:
+		if flag(p[0]) and p[1] not in clues:
+			clues.append(p[1])
 
 
 func save_settings() -> void:

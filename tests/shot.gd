@@ -27,6 +27,7 @@ func _ready() -> void:
 	var last := ""
 	for a in args.slice(1):
 		var p := a.split(":")
+		Story.use(Story.of_level(p[0]))
 		Game.reset()
 		var flags := p[4].split("+") if p.size() > 4 else PackedStringArray()
 		for f in flags:

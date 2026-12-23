@@ -353,7 +353,7 @@ func _page_suspects(page: Control) -> void:
 func accuse(on_line: Callable) -> bool:
 	for q in Story.ACCUSE:
 		while true:
-			var ids: Array = Story.SUSPECTS.keys() if q.kind == "suspect" else Game.clues.filter(func(k): return k not in ["telegram", "gem"])
+			var ids: Array = Story.SUSPECTS.keys() if q.kind == "suspect" else Game.clues.filter(func(k): return k not in Story.INFO.not_evidence)
 			var c := _screen(0.72)
 			var panel := PanelContainer.new()
 			var col := Kit.vbox(20)
@@ -382,7 +382,7 @@ func accuse(on_line: Callable) -> bool:
 			var id: String = ids[n]
 			if id == q.answer or id in q.get("also", []):
 				Sfx.play("success")
-				await on_line.call(q.get("right", "Augustus Finch. Let me show you how I know."))
+				await on_line.call(q.get("right", Story.INFO.named))
 				break
 			Game.mistakes += 1
 			Sfx.play("clunk", 0.8)
@@ -392,16 +392,16 @@ func accuse(on_line: Callable) -> bool:
 
 
 # ---------- menus ----------
-## on_continue is given the slot number to play.
+## on_new is given the name of the case to start, and on_continue the slot number to play.
 func title(on_new: Callable, on_continue: Callable) -> void:
 	var c := _screen(0.0)
 	var col := Kit.vbox(14)
-	var a := Kit.label("THE MIDNIGHT STAR", 96, Kit.GOLD, "Limelight-Regular")
+	var a := Kit.label("DETECTIVE QUILL", 96, Kit.GOLD, "Limelight-Regular")
 	a.add_theme_constant_override("outline_size", 18)
 	a.add_theme_color_override("font_outline_color", Color(0.02, 0.02, 0.05, 0.8))
 	a.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(a)
-	var b := Kit.label("A Detective Quill mystery", 32)
+	var b := Kit.label("Mysteries of New Albery", 32)
 	b.add_theme_constant_override("outline_size", 10)
 	b.add_theme_color_override("font_outline_color", Color(0.02, 0.02, 0.05, 0.8))
 	b.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -414,7 +414,7 @@ func title(on_new: Callable, on_continue: Callable) -> void:
 	if all:
 		var latest := Game.latest_case(all)
 		m.add_child(Kit.button("Continue the case" if all.size() == 1 else "Continue case %d" % latest, on_continue.bind(latest), 28))
-	m.add_child(Kit.button("New case", on_new if Game.free_slot() else case_files.bind(on_continue, again, true), 28))
+	m.add_child(Kit.button("New case", choose_case.bind(on_new, again) if Game.free_slot() else case_files.bind(on_continue, again, true), 28))
 	if all:
 		m.add_child(Kit.button("Case files", case_files.bind(on_continue, again), 28))
 	m.add_child(Kit.button("Settings", func(): settings(again), 28))
@@ -423,6 +423,27 @@ func title(on_new: Callable, on_continue: Callable) -> void:
 	c.add_child(Kit.centred(m, 0.94))
 	open(c)
 	m.get_child(0).grab_focus.call_deferred()
+
+
+## Which mystery to start.
+func choose_case(on_new: Callable, on_back: Callable) -> void:
+	var c := _screen(0.6)
+	var panel := PanelContainer.new()
+	var m := Kit.vbox(14)
+	m.custom_minimum_size.x = 860
+	panel.add_child(m)
+	m.add_child(Kit.label("Choose a mystery", 40, Kit.GOLD, "Limelight-Regular"))
+	for id in Story.BOOKS:
+		var info: Dictionary = Story.BOOKS[id].INFO
+		m.add_child(Kit.button(info.title, on_new.bind(id), 30))
+		var l := Kit.wrap(Kit.label(info.blurb, 23), 840)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		m.add_child(l)
+	m.add_child(Kit.button("Back", on_back, 26))
+	c.add_child(Kit.centred(panel))
+	open(c)
+	_back = on_back
+	m.get_child(1).grab_focus.call_deferred()
 
 
 ## Every saved case, to play or delete.
@@ -445,7 +466,7 @@ func case_files(on_play: Callable, on_back: Callable, full := false) -> void:
 		var row := Kit.hbox(12)
 		var play := Kit.button(case_text(n, all[n]), on_play.bind(n), 25)
 		play.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		play.custom_minimum_size.x = 860
+		play.custom_minimum_size.x = 1120
 		play.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(play)
 		row.add_child(Kit.button("Delete", confirm_delete.bind(n, all[n], again), 25))
@@ -462,7 +483,8 @@ func case_text(n: int, d: Dictionary) -> String:
 	var t := Time.get_datetime_dict_from_unix_time(int(d.saved) + Time.get_time_zone_from_system().bias * 60)
 	var month: String = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][t.month - 1]
 	var place: String = "Case closed" if d.get("flags", {}).get("solved", false) else Levels.DATA[d.get("level", "office")].name
-	return "Case %d:  %s,  %d of %d clues,  %d %s %02d:%02d" % [n, place, d.get("clues", []).size(), Story.CLUES.size(), t.day, month, t.hour, t.minute]
+	var book = Story.BOOKS[d.get("case", "star")]
+	return "Case %d:  %s,  %s,  %d of %d clues,  %d %s %02d:%02d" % [n, book.INFO.title, place, d.get("clues", []).size(), book.CLUES.size(), t.day, month, t.hour, t.minute]
 
 
 func confirm_delete(n: int, d: Dictionary, on_back: Callable) -> void:
@@ -585,7 +607,7 @@ func _fit_browser() -> void:
 func results(on_title: Callable) -> void:
 	var c := _screen(0.88)
 	var col := Kit.vbox(18)
-	for l in [["CASE CLOSED", 84, Kit.GOLD, "Limelight-Regular"], [Game.rank(), 46, Kit.CREAM, "Limelight-Regular"], ["Hints used: %d      Wrong guesses: %d      Biscuit sightings: %d of 5" % [Game.hints_used, Game.mistakes, Game.cats.size()], 27, Kit.CREAM, ""], ["You've earned the rank of Honorary Cat Detective!" if Game.cats.size() == 5 else "Biscuit the cat is hiding somewhere in every location. Did you spot them all?", 24, Color(Kit.CREAM, 0.8), ""], ["The Midnight Star.  Thank you for playing.", 24, Color(Kit.CREAM, 0.6), ""]]:
+	for l in [["CASE CLOSED", 84, Kit.GOLD, "Limelight-Regular"], [Game.rank(), 46, Kit.CREAM, "Limelight-Regular"], ["Hints used: %d      Wrong guesses: %d      Biscuit sightings: %d of 5" % [Game.hints_used, Game.mistakes, Game.cats.size()], 27, Kit.CREAM, ""], ["You've earned the rank of Honorary Cat Detective!" if Game.cats.size() == 5 else "Biscuit the cat is hiding somewhere in every location. Did you spot them all?", 24, Color(Kit.CREAM, 0.8), ""], [Story.INFO.title + ".  Thank you for playing.", 24, Color(Kit.CREAM, 0.6), ""]]:
 		var x := Kit.label(l[0], l[1], l[2], l[3])
 		x.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		col.add_child(x)
