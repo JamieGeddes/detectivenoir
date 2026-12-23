@@ -2,6 +2,7 @@ import sys, os
 sys.path.insert(0, os.path.dirname(__file__))
 from nb import *
 import props as P
+import train_shared as T
 reset()
 with group("timer"): P.timer()
 with group("watch"):
@@ -23,4 +24,18 @@ with group("gem"):
     import nb; nb._finish(_m, "g", "sapphire", angle=5)
     lathe([(.051, -.006), (.058, -.002), (.058, .004), (.0515, .006)], (0, 0, 0), "gold", 40, scale=(1, .85, 1)); [sphere(.0045, (.056 * cos(tau * i / 28), .056 * .85 * sin(tau * i / 28), .006), "crystal", seg=10) for i in range(28)]
     for i in range(6): a = tau * i / 6; tube([(0, 0, .0302), (.025 * cos(a), .021 * sin(a), .0302)], .0006, "em_white", 4, smooth_path=False, radii=[1.4, .1])
+# ---------- The Clockwork Nightingale ----------
+with group("bird"):
+    T.bird()
+    box((.036, .03, .0015), (0, .032, .0085), "gold", bevel=.0004); text("E. LARK", .0088, (0, .0265, .0078), "c_2a1a06_60_0", "Limelight-Regular", .0003, rot=(180, 0, 0)); text("MADE ME", .0072, (0, .0375, .0078), "c_2a1a06_60_0", "Limelight-Regular", .0003, rot=(180, 0, 0))
+with group("birdcase") as BC:
+    box((.4, .3, .02), (0, 0, 0), "comet_blue", bevel=.004); [box(s, p, "comet_blue", bevel=.008) for s, p in (((.4, .02, .17), (0, -.14, 0)), ((.4, .02, .17), (0, .14, 0)), ((.02, .3, .17), (-.19, 0, 0)), ((.02, .3, .17), (.19, 0, 0)))]
+    box((.36, .26, .09), (0, 0, .02), "velvet_red", bevel=.02); sphere(.05, (0, .0, .112), "c_1a0608_95_0", (.95, 1.5, .16), 24); sphere(.03, (0, -.075, .112), "c_1a0608_95_0", (.9, 1, .16), 18)
+    tube([(-.19, .15, .17), (-.19, .15, .17), (.19, .15, .17)], .006, "brass"); box((.4, .3, .05), (0, .17, .18), "comet_blue", rot=(-78, 0, 0), bevel=.012)
+    box((.1, .012, .075), (0, -.156, .06), "brass", bevel=.004); cyl(.009, .004, (0, -.161, .105), "c_0a0806_60_0", rot=(90, 0, 0), seg=16); box((.007, .004, .024), (0, -.163, .076), "c_0a0806_60_0", bevel=0)
+    tube([(0, -.158, .09), (.004, -.19, .088), (.02, -.215, .07), (.06, -.235, .045), (.1, -.24, .02)], .0022, "chrome", 8); sphere(.011, (.104, -.2405, .018), "crystal", seg=14)
+BC.ob.data.transform(Matrix.Rotation(pi, 4, "Z"))   # the lock starts on the far side
+with group("photo"):
+    P.picture(.24, .3, "d_photo", "walnut", .024); box((.27, .006, .33), (0, .006, -.165), "c_8a7350_90_0", bevel=.002)
+    for i, l in enumerate(("Grandpa Elias Lark", "and the Nightingale", "he made, 1898")): text(l, .024, (0, .0102, .05 - i * .045), "c_1a1a3a_60_0", "SpecialElite-Regular", .0004, rot=(90, 0, 180))
 export("items")

@@ -248,4 +248,112 @@ im, d = new(512, 200, "#e9dcbc"); T(d, (256, 60), "WATCH, 14ct", font(TYPE, 40))
 im, d = new(512, 128, "#120d0a"); T(d, (256, 40), "KC  550  700  900  1200", font(JOS, 24, 600), "#ffcf73"); d.line((30, 80, 482, 80), fill="#ffcf73", width=4); d.line((300, 60, 300, 104), fill="#ff5030", width=6); save(im, "dial")
 im, d = new(1024, 1024, "#efe6cf"); star(d, 512, 512, 500, "#cbb27a", 16, .9); T(d, (512, 420), "LIGHTING PLOT", font(TYPE, 78))
 para(d, 512, 540, ["Red + Green = Sunshine", "Green + Blue = Sea", "Red + Blue = Moondust!"], font(TYPE, 58), 90, a="mm"); save(age(im, .5), "lightplot")
+
+# ---------- The Clockwork Nightingale: aboard the Northern Comet ----------
+BLUE = "#1c3557"
+def comet(d, x, y, s, fill):
+    star(d, x, y, s, fill)
+    for k in (-1, 0, 1): d.polygon([(x - s * .5, y + k * s * .3 - s * .1), (x - s * 3.4, y + k * s * .55), (x - s * .5, y + k * s * .3 + s * .1)], fill=fill)
+def punch(d, k, x, y, s, fill):
+    """The four ticket punches. The moon is a crescent."""
+    if k == "star": star(d, x, y, s, fill)
+    if k == "heart": suit(d, "heart", x, y, s * .85, fill)
+    if k == "moon":
+        out = [(x + s * math.cos(a), y + s * math.sin(a)) for a in [math.pi - 2.2 + 4.4 * i / 40 for i in range(41)]]
+        inn = [(x + s * .42 + s * .81 * math.cos(a), y + s * .81 * math.sin(a)) for a in [math.pi + 2.2 - 4.4 * i / 40 for i in range(41)]]
+        d.polygon(out + inn, fill=fill)
+    if k == "bell":
+        d.polygon([(x + a * s, y + b * s) for a, b in ((-.95, .6), (-.6, .3), (-.55, -.3), (-.3, -.75), (0, -.9), (.3, -.75), (.55, -.3), (.6, .3), (.95, .6))], fill=fill); d.ellipse((x - s * .2, y + s * .55, x + s * .2, y + s * .95), fill=fill)
+def little_bird(d, x, y, s, c, eye=CREAM):
+    d.ellipse((x - s, y - s * .55, x + s * .7, y + s * .65), fill=c); d.ellipse((x + s * .2, y - s * .95, x + s, y - s * .15), fill=c); d.polygon([(x + s * .95, y - s * .65), (x + s * 1.35, y - s * .5), (x + s * .93, y - s * .4)], fill=c)
+    d.polygon([(x - s * .8, y - s * .2), (x - s * 1.8, y - s * .55), (x - s * 1.65, y - s * .1), (x - s * .8, y + s * .3)], fill=c); d.ellipse((x + s * .6, y - s * .68, x + s * .72, y - s * .56), fill=eye)
+    for q in (-.1, .2): d.line((x + q * s, y + s * .6, x + q * s, y + s * 1.05), fill=c, width=max(2, int(s * .07)))
+
+im, d = new(1024, 1024, "#1b2740")   # coach carpet, tileable
+for r in range(5):
+    for c in range(5):
+        x, y = c * 256, r * 256
+        star(d, x, y, 74, "#8a6d3a", 8, .5); star(d, x, y, 56, "#1b2740", 8, .5); star(d, x, y, 30, "#a8863f", 4, .35); star(d, x + 128, y + 128, 40, "#6d2430", 4, .5)
+for k in range(-4, 9): d.line((k * 256 - 128, 0, k * 256 + 896, 1024), fill="#33425f", width=4); d.line((k * 256 + 128, 0, k * 256 - 896, 1024), fill="#33425f", width=4)
+a = np.asarray(im, float) * (.82 + .36 * nrng.random((1024, 1024, 1))); save(Image.fromarray(a.clip(0, 255).astype("uint8")), "carpet_train")
+
+def ticket(kind, torn):
+    im, d = new(1000, 540, "#b9c9b2"); d.rectangle((24, 24, 976, 516), outline=BLUE, width=6); d.rectangle((24, 24, 976, 120), fill=BLUE)
+    T(d, (60, 74), "NORTHERN COMET", font(LIME, 60), "#b9c9b2", "lm"); comet(d, 900, 72, 26, GOLD)
+    T(d, (60, 180), "SLEEPING CAR", font(TYPE, 46), a="lm"); T(d, (60, 250), "New Albery to Frostwick", font(TYPE, 38), a="lm")
+    T(d, (60, 320), "22 DEC 1947" if torn else "22 DEC 1947     CABIN 1", font(TYPE, 38), a="lm"); T(d, (60, 440), "Keep this ticket safe", font(JOS, 32, 600), BLUE, "lm")
+    d.ellipse((730, 210, 930, 410), outline="#8fa58a", width=4); punch(d, kind, 830, 310, 66, "#14110e")
+    return im
+save(age(ticket("star", False), .5), "ticket_quill")
+im = age(ticket("moon", True), .7); edge = [(430, 0)] + [(430 + rnd.randint(-26, 26), y) for y in range(20, 540, 24)] + [(430, 540)]; m = Image.new("L", im.size, 0); ImageDraw.Draw(m).polygon(edge + [(1000, 540), (1000, 0)], fill=255)
+bg = Image.new("RGB", im.size, "#2a211a"); bg.paste(im, (0, 0), m); save(bg.crop((390, 0, 1000, 540)).resize((915, 810), Image.LANCZOS).crop((0, 0, 915, 810)), "ticket")
+
+im, d = new(900, 1200, "#ece2c6"); T(d, (450, 90), "DRIVER'S LOG", font(LIME, 84)); T(d, (450, 160), "Northern Comet, 22 December 1947", font(TYPE, 36)); d.line((60, 200, 840, 200), fill=INK, width=4)
+for i, (t, *ls) in enumerate((("9.00", "Left New Albery, on time."), ("10.15", "Tolling. Snow getting heavy."), ("10.50", "Mr Pike came up to the cab", "to help watch the line."), ("11.10", "Harrow Bank. Can't see a thing!"), ("11.20", "BUMP! Stuck in a snowdrift.", "Mr Pike fell in the coal."), ("11.25", "Mr Pike gone back to help.", "I'm off to the signal box."))):
+    y = 265 + i * 142; T(d, (60, y), t, font(TYPE, 44), RED if t == "11.20" else INK, "lm"); para(d, 235, y, ls, font(TYPE, 36), 52, RED if t == "11.20" else INK); d.line((60, y + 92, 840, y + 92), fill="#b9a988", width=2)
+T(d, (840, 1140), "A. Brindle, driver", font(TYPE, 36), a="rm"); save(age(im, .8), "driverlog")
+
+im, d = new(620, 1240, "#efe6cf"); T(d, (310, 70), "BELL RECORDER", font(JOS, 48, 700)); T(d, (310, 122), "Northern Comet, 22 Dec", font(TYPE, 32)); d.line((40, 160, 580, 160), fill=INK, width=4)
+for i, (t, l, c) in enumerate((("9.30", "Van locked", INK), ("10.25", "VAN DOOR OPEN", INK), ("", "(Pike, sweeping)", "#6a5a44"), ("10.32", "VAN DOOR SHUT", INK), ("10.58", "Cabin 3 bell", BLUE), ("11.00", "VAN DOOR OPEN", RED), ("11.02", "Cabin 3 bell", BLUE), ("11.06", "VAN DOOR SHUT", RED), ("11.20", "ALL BELLS!", INK))):
+    y = 225 + i * 104; T(d, (50, y), t, font(TYPE, 44), c, "lm"); T(d, (205, y), l, font(TYPE, 40), c, "lm")
+for y in range(30, 1230, 46): d.ellipse((8, y, 24, y + 16), fill="#2a211a"); d.ellipse((596, y, 612, y + 16), fill="#2a211a")
+T(d, (310, 1185), "Bell in cabin 3: COCOA", font(TYPE, 34), BLUE); save(age(im, .5), "strip")
+
+im, d = new(900, 1240, "#ece2c6"); T(d, (450, 85), "TICKET PUNCHES", font(TYPE, 62)); d.line((60, 135, 840, 135), fill=INK, width=4)
+for i, k in enumerate(("star", "heart", "moon", "bell")): punch(d, k, 165 + i * 190, 235, 58, INK)
+para(d, 60, 370, ["Four passengers, four", "shapes, one each.", "", "The star went to the", "detective. Seemed right.", "", "The Professor got neither", "the moon nor the heart.", "", "Miss Lark would not have", "the bell. Said it was out", "of tune.", "", "Lady Blythe told me that", "hearts are soppy."], font(TYPE, 46), 55); T(d, (840, 1185), "B. Pike", font(TYPE, 40), a="rm"); save(age(im, .7), "punchlist")
+
+S = 1024; im, d = new(S, S, "#33251b"); d.ellipse((20, 20, 1004, 1004), fill="#5b3a22"); d.ellipse((62, 62, 962, 962), fill="#eadfc4")
+for i in range(60):
+    a = math.radians(i * 6); r0 = 400 if i % 5 else 380; d.line((512 + r0 * math.sin(a), 512 - r0 * math.cos(a), 512 + 420 * math.sin(a), 512 - 420 * math.cos(a)), fill=INK, width=5 if i % 5 else 13)
+for i in range(1, 13): a = math.radians(i * 30); T(d, (512 + 318 * math.sin(a), 512 - 318 * math.cos(a)), str(i), font(LIME, 112))
+T(d, (512, 640), "NORTHERN COMET", font(JOS, 34, 600))
+for deg, ln, w in ((350, 210, 26), (240, 345, 15)):
+    a = math.radians(deg); u = (math.sin(a), -math.cos(a)); v = (-u[1], u[0]); d.polygon([(512 - u[0] * 50 + v[0] * w, 512 - u[1] * 50 + v[1] * w), (512 + u[0] * ln, 512 + u[1] * ln), (512 - u[0] * 50 - v[0] * w, 512 - u[1] * 50 - v[1] * w)], fill="#14110e")
+d.ellipse((488, 488, 536, 536), fill=GOLD); save(age(im, .6, False), "stoppedclock")
+
+im, d = new(1000, 1240, "#efe6cf"); T(d, (500, 85), "The Nightingale's Song", font(LIME, 72)); T(d, (500, 150), "Play these five notes and it will answer", font(JOS, 38, 600))
+for s in range(5): d.line((90, 300 + s * 40, 910, 300 + s * 40), fill=INK, width=4)
+d.arc((110, 290, 190, 480), 60, 330, fill=INK, width=9); d.line((158, 262, 158, 510), fill=INK, width=8); d.ellipse((132, 500, 162, 526), fill=INK)
+for i, (n, st) in enumerate((("G", 2), ("E", 0), ("C", -2), ("D", -1), ("A", 3))):
+    x, y = 290 + i * 135, 460 - st * 20
+    if st == -2: d.line((x - 42, y, x + 42, y), fill=INK, width=4)
+    d.ellipse((x - 27, y - 19, x + 27, y + 19), fill=INK); d.line((x + 24, y, x + 24, y - 135), fill=INK, width=6); T(d, (x, 580), n, font(LIME, 74), RED)
+little_bird(d, 480, 760, 86, "#8a6a30", CREAM)
+lb = Image.new("RGB", (720, 270), "#d9d2bc"); q = ImageDraw.Draw(lb); q.rectangle((8, 8, 712, 262), outline=BLUE, width=6); T(q, (360, 58), "ALBERY MUSEUM", font(JOS, 40, 700), BLUE); T(q, (360, 125), "The Clockwork Nightingale, 1898", font(TYPE, 36)); T(q, (360, 200), "Maker unknown", font(LIME, 56), RED)
+lb = lb.convert("RGBA").rotate(-3, expand=True, resample=Image.BICUBIC); im.paste(lb, (140, 905), lb); d.ellipse((488, 905, 518, 935), fill="#c03028"); save(age(im, .5), "score")
+
+im, d = new(900, 1200, "#efe6cf"); T(d, (450, 80), "Tunes I Have Heard", font(LIME, 68)); T(d, (450, 140), "Clara Lark", font(JOS, 40, 600))
+for r, (t, w) in enumerate((("The dining car door, squeaking", "9.30, C sharp"), ("Wheels over the bridge", "10.05, a sort of waltz"), ("The Professor, SNORING,", "through the wall. 11.00. B flat!"))):
+    y = 230 + r * 310
+    for s in range(5): d.line((70, y + s * 24, 830, y + s * 24), fill=INK, width=3)
+    for i in range(9):
+        x, h = 130 + i * 78, (rnd.randint(0, 8) if r < 2 else [6, 6, 5, 3, 1, 0, 0, 3, 6][i]) * 12; d.ellipse((x - 16, y + h - 11, x + 16, y + h + 11), fill=INK); d.line((x + 14, y + h, x + 14, y + h - 70), fill=INK, width=4)
+    T(d, (70, y + 150), t, font(TYPE, 38), RED if r == 2 else INK, "lm"); T(d, (70, y + 198), w, font(TYPE, 38), RED if r == 2 else INK, "lm")
+save(age(im, .5), "musicbook")
+
+im, d = new(900, 1240, "#4a2a5e"); d.rectangle((28, 28, 872, 1212), outline=GOLD, width=8); T(d, (450, 110), "FROSTWICK AUCTION ROOMS", font(JOS, 50, 700), CREAM); fit(d, 450, 205, "GRAND WINTER SALE", LIME, 780, GOLD); T(d, (450, 290), "Friday 2 January 1948", font(JOS, 44, 600), CREAM)
+d.ellipse((170, 340, 730, 820), fill="#6a4480"); little_bird(d, 440, 570, 140, GOLD, "#1a0f22"); T(d, (450, 880), "LOT 1", font(LIME, 80), GOLD); T(d, (450, 960), "The Clockwork Nightingale", font(LIME, 56), CREAM)
+T(d, (450, 1040), "the property of", font(JOS, 40, 500), CREAM); T(d, (450, 1105), "LADY H. BLYTHE", font(JOS, 62, 700), GOLD); T(d, (450, 1170), "No offers under £20,000", font(JOS, 36, 600), CREAM); save(age(im, .5, False), "catalogue")
+
+im, d = new(900, 1300, "#17364a"); d.ellipse((130, 230, 770, 870), fill="#efe2b4"); d.rectangle((30, 30, 870, 1270), outline=GOLD, width=10); T(d, (450, 120), "ALBERY MUSEUM presents", font(JOS, 50, 600), CREAM)
+d.line([(120, 760), (400, 720), (790, 770)], fill="#4a3420", width=26); little_bird(d, 430, 590, 150, "#a8782c", CREAM)
+fit(d, 450, 960, "THE CLOCKWORK", LIME, 740, GOLD); fit(d, 450, 1060, "NIGHTINGALE", LIME, 740, GOLD); T(d, (450, 1150), "Frostwick Town Hall, from 24 December", font(JOS, 42, 600), CREAM); T(d, (450, 1210), "It sings when you play its song!", font(JOS, 42, 600), CREAM); save(age(im, .5, False), "poster_bird")
+
+im, d = new(720, 1000, "#efe6cf"); d.rectangle((24, 24, 696, 976), outline=BLUE, width=8); comet(d, 420, 95, 34, GOLD); T(d, (360, 175), "DINING CAR", font(LIME, 76), BLUE)
+para(d, 360, 280, ["Pea soup", "~", "Chicken pie, or", "a different chicken pie", "~", "Jam roly-poly", "~", "Cocoa, all night long"], font(TYPE, 44), 72, a="mm"); T(d, (360, 910), "(No swan. Sorry, your ladyship.)", font(TYPE, 32), RED); save(age(im, .6), "menu")
+
+im, d = new(1500, 480, "#e4d8b8"); T(d, (750, 60), "ROUTE OF THE NORTHERN COMET", font(LIME, 58), BLUE); pts = [(130, 320), (310, 230), (520, 300), (740, 210), (960, 290), (1180, 200), (1390, 270)]; d.line(pts, fill=BLUE, width=14, joint="curve")
+for i, (p, n) in enumerate(zip(pts, ("New Albery", "Marsh End", "Tolling", "Harrow Bank", "Pinewick", "Owlcote", "Frostwick"))): d.ellipse((p[0] - 26, p[1] - 26, p[0] + 26, p[1] + 26), fill=RED if i else GOLD, outline=BLUE, width=6); T(d, (p[0], p[1] + (-54 if i % 2 else 58)), n, font(JOS, 38, 700)); T(d, (p[0], p[1] + 2), str(i) if i else "", font(JOS, 32, 700), CREAM)
+save(age(im, .6), "routemap")
+
+im, d = new(720, 900, "#8a7a5e"); d.ellipse((60, 40, 660, 760), fill="#b5a482"); d.rectangle((0, 690, 720, 900), fill="#4a3c2a"); [d.line((60 + i * 90, 90, 60 + i * 90, 90 + rnd.randint(60, 150)), fill="#5a4a34", width=12) for i in range(7)]
+d.pieslice((130, 470, 590, 1100), 180, 360, fill="#3c3024"); d.polygon([(290, 500), (430, 500), (410, 720), (310, 720)], fill="#8f7d5f"); d.ellipse((265, 200, 455, 480), fill="#d3bf98"); d.pieslice((250, 185, 470, 420), 175, 365, fill="#e8dcc0"); d.ellipse((280, 235, 440, 360), fill="#d3bf98"); d.pieslice((272, 350, 448, 540), 0, 180, fill="#e8dcc0")
+for q in (-1, 1): d.ellipse((360 + q * 40 - 26, 312, 360 + q * 40 + 26, 356), outline="#3c3024", width=5); d.ellipse((360 + q * 40 - 6, 328, 360 + q * 40 + 6, 342), fill="#2a2018")
+d.line([(360, 340), (350, 392), (370, 394)], fill="#9a8460", width=6); d.arc((320, 390, 400, 440), 20, 160, fill="#5a4430", width=7); d.ellipse((225, 700, 330, 770), fill="#d3bf98"); d.ellipse((400, 700, 505, 770), fill="#d3bf98"); little_bird(d, 360, 660, 52, "#e2c777", "#2a2018")
+im = im.filter(ImageFilter.GaussianBlur(3)); save(age(im, 1.3), "photo")
+
+im, d = new(512, 512, "#e9e2cc"); d.arc((60, 60, 452, 452), 150, 390, fill=INK, width=8); d.arc((74, 74, 438, 438), 235, 275, fill="#2f7a48", width=30); d.arc((74, 74, 438, 438), 340, 390, fill="#a8281e", width=22)
+for i in range(13): a = math.radians(150 + i * 20); d.line((256 + 150 * math.cos(a), 256 + 150 * math.sin(a), 256 + 190 * math.cos(a), 256 + 190 * math.sin(a)), fill=INK, width=6)
+T(d, (256, 370), "STEAM", font(JOS, 44, 700)); save(age(im, .5, False), "gauge")
 print(len(list(OUT.glob("*.png"))), "decals")

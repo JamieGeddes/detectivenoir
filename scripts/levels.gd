@@ -9,10 +9,13 @@ const RED := Color(1.0, 0.12, 0.07)
 static func v(a: Array) -> Vector3:
 	return Vector3(a[0], a[2], -a[1])
 
+## Every location in every case, by name.
+static var DATA: Dictionary = STAR.merged(TrainLevels.DATA)
+
 ## Lights: kind, pos, colour, energy, range, then options:
 ##   to (aim), angle, shadow, pw (needs theatre power), pulse, fog (volumetric strength), fog_web (the same in a browser),
 ##   web (share of the energy to use in a browser), id
-const DATA := {
+const STAR := {
 	"office": {
 		"name": "Quill's Office", "spawn": {"": [-1.0, -1.6, 0, -20]}, "surface": "wood", "music": "theme", "amb": "rain_in", "amb_db": -14.0,
 		"ambient": [Color(0.42, 0.46, 0.6), 0.42], "fog": 0.012, "exposure": 1.1, "probe": [[0, 0, 1.5], [6.2, 5.4, 3.2]],
