@@ -40,6 +40,7 @@ func show_title() -> void:
 	player.enabled = false
 	player.torch.visible = false
 	set_eye(false)
+	Story.use("star")
 	Game.reset()
 	Game.flags["power"] = true
 	_load_level("street")
@@ -50,29 +51,25 @@ func show_title() -> void:
 	ui.fade(false)
 
 
-func new_case() -> void:
+func new_case(story := "star") -> void:
 	if Game.persist and Game.free_slot() == 0:
 		return # The title screen asks the player to delete a case first.
 	if not _starting: # A double click must not start the case twice.
 		_starting = true
-		await _begin()
+		await _begin(story)
 
 
-func _begin() -> void:
+func _begin(story: String) -> void:
+	Story.use(story)
 	Game.reset()
 	Game.slot = Game.free_slot()
 	await ui.fade(true)
 	ui.close()
-	Sfx.scene("theme", "rain_in", -16.0)
+	Sfx.scene(Story.INFO.music[0], Story.INFO.music[1], Story.INFO.music[2])
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	ui.fade(false, "", 0.1)
-	await ui.narrate([
-		"New Albery, 1947. It had rained for nine days.",
-		"The kind of rain that washes the colour out of everything.",
-		"I'd just solved the case of Mrs Plum's prize marrow. It was the goat.",
-		"Then, at twenty to ten, a telegram slid under my door...",
-	])
-	await go("office")
+	await ui.narrate(Story.INFO.opening)
+	await go(Story.INFO.levels[0])
 
 
 func continue_case(slot: int) -> void:
@@ -118,24 +115,17 @@ func go(id: String, from := "") -> void:
 	await get_tree().create_timer(0.9).timeout
 	await ui.fade(false, Levels.DATA[id].name, 0.9)
 	resume()
-	var intro := {
-		"office": "Move with W A S D and look with the mouse. Press E to look closely at things.",
-		"street": "The Meridian Theatre. Usually you can see it from the moon. Tonight, not one bulb is lit.",
-		"theatre": "Red velvet, gold paint, and one very empty glass case.",
-		"backstage": "The glowing trail runs down the corridor. Somebody was in a hurry.",
-		"rooftop": "The rain has stopped. And there's the old star sign, dark as a coal cellar.",
-	}
 	# Following the trail counts as noticing it: the clue is needed to close the case.
 	var trail := id == "backstage" and Game.flag("prints") and not Game.check("clue:footprints")
 	if trail:
 		Game.add_clue("footprints")
 	if not Game.flag("seen:" + id):
 		Game.set_flag("seen:" + id)
-		ui.subtitle(intro[id], 6.0)
+		ui.subtitle(Story.ARRIVE[id], 6.0)
 	elif trail:
 		ui.subtitle("Those glowing footprints came through here. That's going in my notebook.", 6.0)
-	elif id == "theatre" and Game.check("clue:gem") and not Game.flag("solved"):
-		ui.subtitle("Everyone's on the stage. Time to tell them how it was done.", 6.0)
+	elif id == Story.INFO.finale[0] and Game.check(Story.INFO.finale[1]) and not Game.flag("solved"):
+		ui.subtitle(Story.INFO.finale[2], 6.0)
 
 
 func resume() -> void:
@@ -257,6 +247,7 @@ func use(s: Dictionary) -> void:
 	var p: PackedStringArray = s.do.split(":", true, 2)
 	match p[0]:
 		"clue": await inspect(p[1])
+		"take": _take(p[1])
 		"view": await view(p[1], p[2])
 		"say": ui.subtitle(s.do.substr(4))
 		"talk": await talk(p[1])
@@ -266,6 +257,20 @@ func use(s: Dictionary) -> void:
 		"go":
 			Sfx.play("door")
 			await go(p[1], p[2] if p.size() > 2 else "")
+
+
+## Pick up something useful that isn't a clue.
+func _take(id: String) -> void:
+	Sfx.play("pickup")
+	Game.set_flag(id)
+	if id == "torch":
+		_got_torch()
+
+
+func _got_torch() -> void:
+	ui.toast("Torch:  press F")
+	ui.toast("Detective's Eye:  press Q")
+	ui.subtitle("My torch and magnifying glass. When I look with a detective's eye (Q), clues shine like gold.", 8.0)
 
 
 func inspect(id: String, then_resume := true) -> void:
@@ -279,9 +284,8 @@ func inspect(id: String, then_resume := true) -> void:
 	Game.add_clue(id)
 	if then_resume:
 		resume()
-	match id:
-		"footprints": ui.subtitle("Step, tap. Step, tap. They go off the side of the stage.")
-		"gem": ui.subtitle("Got you. Now I need everyone on that stage.", 6.0)
+	if Story.AFTER.has(id):
+		ui.subtitle(Story.AFTER[id], 6.0)
 
 
 func view(image: String, text: String) -> void:
@@ -357,6 +361,8 @@ func puzzle(id: String) -> void:
 		cutaway([0.6, -2.6, 3.3], [1.6, 7.2, 1.1])
 		level.set_stage(Color.BLACK, false)
 		p.live.connect(func(c): level.set_stage(c, false))
+	elif id == "piano":
+		cutaway([12.05, -0.75, 1.7], [12.1, 1.3, 0.45])
 	elif id == "sign":
 		cutaway([1.2, -2.2, 2.4], [1.9, 6.1, 3.3])
 		p.live.connect(func(st): level.set_star(st, false))
@@ -379,9 +385,7 @@ func _solved(id: String) -> void:
 	match id:
 		"drawer":
 			Game.set_flag("torch")
-			ui.toast("Torch:  press F")
-			ui.toast("Detective's Eye:  press Q")
-			ui.subtitle("My torch and magnifying glass. When I look with a detective's eye (Q), clues shine like gold.", 8.0)
+			_got_torch()
 		"wires":
 			Game.set_flag("power")
 			cutaway([4.6, -4.2, 1.5], [-0.8, 7.0, 6.2])
@@ -411,6 +415,29 @@ func _solved(id: String) -> void:
 			await get_tree().create_timer(3.0).timeout
 
 
+		"valves":
+			Game.set_flag("power")
+			Sfx.play("whistle", 1.0, -4.0)
+			ui.subtitle("Steam's up! Lights and heat, all the way down the train.", 6.0)
+		"luggage":
+			Game.set_flag("luggage")
+			Sfx.play("clunk")
+			ui.subtitle("There. And look what was underneath it all.", 5.0)
+		"signal":
+			Game.set_flag("signal")
+			ui.toast("Code word:  WREN")
+			ui.subtitle("WREN. That should open the Professor's briefcase.", 6.0)
+		"punches":
+			Game.set_flag("punches")
+			await inspect("punchlist", false)
+		"timeline":
+			Game.set_flag("timeline")
+			ui.subtitle("The clock was twenty minutes fast. So when it struck eleven, it was only 10.40. Nobody's alibi is safe.", 8.0)
+		"piano":
+			Game.set_flag("song")
+			await inspect("bird", false)
+
+
 func accuse() -> void:
 	hold()
 	player.zoom(44)
@@ -423,7 +450,7 @@ func accuse() -> void:
 		player.zoom(72)
 		resume()
 		return
-	var d := ui.dialogue("finch")
+	var d := ui.dialogue(Story.ENDING[0][0])
 	for l in Story.ENDING:
 		var a := _actor_for("!" + l[0])
 		if a:

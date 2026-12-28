@@ -70,6 +70,8 @@ func build(level_id: String, player: Node3D) -> void:
 		add_child(b)
 	if data.get("rain", false):
 		_make_rain()
+	if data.get("snow", false):
+		_make_snow()
 	if Atmosphere.needed():
 		_suit_browser(player)
 	refresh()
@@ -151,23 +153,28 @@ func _suit_browser(player: Node3D) -> void:
 	atmosphere = Atmosphere.new()
 	add_child(atmosphere)
 	atmosphere.setup(data, env, _all_lights)
-	if _rain: # Alpha blending is stronger there too.
+	if _rain and data.get("rain", false): # Alpha blending is stronger there too.
 		(_rain.draw_pass_1.surface_get_material(0) as StandardMaterial3D).albedo_color.a = 0.13
 
 
 ## Show, hide and enable things to match what the player knows.
 func refresh() -> void:
+	var lit := {}
 	for s in data.spots:
 		var m: MeshInstance3D = props.get(s.n)
 		if not m or not s.has("body") or not is_instance_valid(s.body):
 			continue
 		var on := Game.check(s.get("if", ""))
-		s.body.collision_layer = 2 if on else 0
-		m.material_overlay = glow if on else null
+		s.body.collision_layer = (3 if s.get("solid", false) else 2) if on else 0
+		lit[s.n] = lit.get(s.n, false) or on # Two spots can share an object, one at a time.
+		m.material_overlay = glow if lit[s.n] else null
 	for a in actors:
 		var on := Game.check(a.spot.get("if", ""))
 		a.visible = on
 		a.collider().collision_layer = 3 if on else 0
+	var show: Dictionary = data.get("show", {})
+	for n in show:
+		props[n].visible = Game.check(show[n])
 	for n in ["P_timer"]:
 		if props.has(n):
 			props[n].visible = not Game.check("clue:timer")
@@ -260,6 +267,7 @@ func _light(l: Array) -> void:
 	if o.has("to"):
 		n.look_at(Levels.v(o.to), Vector3.UP if absf((Levels.v(o.to) - n.position).normalized().y) < 0.99 else Vector3.RIGHT)
 	n.light_color = l[2]
+	n.light_specular = data.get("specular", 1.0)
 	n.shadow_enabled = o.get("shadow", false)
 	if o.has("web"):
 		n.set_meta("web", o.web)
@@ -374,6 +382,56 @@ func _make_rain() -> void:
 	var h := GPUParticlesCollisionHeightField3D.new()
 	h.size = Vector3(44, 20, 38)
 	h.position = Vector3(0, 9.5, -5)
+	h.resolution = GPUParticlesCollisionHeightField3D.RESOLUTION_1024
+	add_child(h)
+
+
+func _make_snow() -> void:
+	_rain = GPUParticles3D.new()
+	_rain.amount = 2600
+	_rain.lifetime = 9.0
+	_rain.preprocess = 9.0
+	_rain.visibility_aabb = AABB(Vector3(-16, -12, -16), Vector3(32, 20, 32))
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(14, 0.5, 14)
+	pm.direction = Vector3(0.25, -1, 0.1)
+	pm.spread = 14.0
+	pm.initial_velocity_min = 0.7
+	pm.initial_velocity_max = 1.3
+	pm.gravity = Vector3.ZERO
+	pm.scale_min = 0.6
+	pm.scale_max = 1.5
+	pm.collision_mode = ParticleProcessMaterial.COLLISION_HIDE_ON_CONTACT
+	_rain.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(0.022, 0.022)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var g := Gradient.new()
+	g.set_color(0, Color.WHITE)
+	g.set_color(1, Color(1, 1, 1, 0))
+	var dot := GradientTexture2D.new()
+	dot.gradient = g
+	dot.fill = GradientTexture2D.FILL_RADIAL
+	dot.fill_from = Vector2(0.5, 0.5)
+	dot.fill_to = Vector2(0.5, 0.0)
+	dot.width = 32
+	dot.height = 32
+	mat.albedo_texture = dot
+	mat.albedo_color = Color(0.62, 0.7, 0.9, 0.75)
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.billboard_keep_scale = true
+	mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	mat.distance_fade_min_distance = 0.4
+	mat.distance_fade_max_distance = 1.2
+	q.material = mat
+	_rain.draw_pass_1 = q
+	add_child(_rain)
+	var h := GPUParticlesCollisionHeightField3D.new()
+	h.size = Vector3(60, 14, 34)
+	h.position = Vector3(6, 6.5, 0)
 	h.resolution = GPUParticlesCollisionHeightField3D.RESOLUTION_1024
 	add_child(h)
 

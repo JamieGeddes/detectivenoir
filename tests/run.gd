@@ -1,5 +1,5 @@
 extends Node
-## Test runner. Args after --: logic | reach LEVEL | play | resume | controls | saves | fps
+## Test runner. Args after --: logic | reach LEVEL | play | play2 | resume2 | resume | controls | saves | fps
 var fails := 0
 var checks := 0
 
@@ -19,6 +19,8 @@ func _ready() -> void:
 		"logic": logic()
 		"reach": await reach(a[1])
 		"play": await play()
+		"play2": await play2()
+		"resume2": await resume2()
 		"resume": await resume()
 		"controls": await controls()
 		"saves": await saves()
@@ -32,6 +34,7 @@ func fps() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	for l in Levels.DATA:
+		Story.use(Story.of_level(l))
 		Game.reset()
 		for f in ["torch", "power"]:
 			Game.flags[f] = true
@@ -43,6 +46,16 @@ func fps() -> void:
 
 # ---------- logic ----------
 func logic() -> void:
+	for id in Story.BOOKS:
+		Story.use(id)
+		ok(Story.INFO.id == id, "case knows its own name: " + id)
+		_logic_of_case()
+	Story.use("star")
+	_puzzles()
+	_saving()
+
+## The words and data of the case in use.
+func _logic_of_case() -> void:
 	var conds := []
 	for id in Story.CLUES:
 		var c: Dictionary = Story.CLUES[id]
@@ -55,20 +68,21 @@ func logic() -> void:
 		if Story.CLUES[id].has("model"):
 			ok(items.find_child(Story.CLUES[id].model, true, false) != null, "3D model for " + id)
 	items.free()
-	var cast: Node = load("res://assets/models/characters.glb").instantiate()
+	var cast: Node = load("res://assets/models/%s.glb" % Story.INFO.cast).instantiate()
 	for who in Story.SUSPECTS:
 		var m := cast.find_child(who + "_mouth", true, false) as MeshInstance3D
 		ok(m != null and m.find_blend_shape_by_name("open") == 0, "mouth can open: " + who)
 	cast.free()
 	var clue_spots := {}
-	for l in Levels.DATA:
+	for l in Story.INFO.levels:
+		ok(Story.ARRIVE.has(l), "arrival line for " + l)
 		ok(ResourceLoader.exists("res://assets/models/%s.glb" % l), "model for " + l)
 		ok(Story.CATS.has(l), "cat line for " + l)
 		for s in Levels.DATA[l].spots:
 			conds += [s.get("if", ""), s.get("need", "")]
 			ok(not s.has("need") or s.has("no"), "locked spot explains itself: " + s.n)
 			var p: PackedStringArray = s.do.split(":", true, 2)
-			ok(p[0] in ["clue", "view", "say", "talk", "puzzle", "cat", "go"], "known action " + s.do)
+			ok(p[0] in ["clue", "view", "say", "talk", "puzzle", "cat", "go", "take"], "known action " + s.do)
 			match p[0]:
 				"clue":
 					ok(Story.CLUES.has(p[1]), "clue exists: " + p[1])
@@ -91,12 +105,20 @@ func logic() -> void:
 			if k.begins_with("clue:"):
 				ok(Story.CLUES.has(k.substr(5)), "condition refers to a real clue: " + c)
 	for id in Story.CLUES:
-		ok(clue_spots.has(id) or id in ["policy", "notice"], "clue can be found: " + id)
+		ok(clue_spots.has(id) or id in ["policy", "notice", "punchlist", "bird"], "clue can be found: " + id)
 	for s in Story.STEPS:
 		ok(s.hints.size() > 0, "goal has a hint: " + s.goal)
+	for k in Story.AFTER:
+		ok(Story.CLUES.has(k), "afterthought belongs to a clue: " + k)
 	for q in Story.ACCUSE:
+		for other in q.get("also", []):
+			ok(Story.CLUES.has(other), "other accepted answer exists: " + other)
+		ok(q.answer not in Story.INFO.not_evidence, "answer is offered: " + str(q.answer))
 		ok(q.answer in (Story.SUSPECTS if q.kind == "suspect" else Story.CLUES), "accusation answer exists")
 	ok(Story.ACCUSE[0].wrong.size() == Story.SUSPECTS.size() - 1, "every innocent suspect has an explanation")
+	print("  %s: %d clues, %d goals" % [Story.INFO.title, Story.CLUES.size(), Story.STEPS.size()])
+
+func _puzzles() -> void:
 	var drawn: Font = load("res://assets/fonts/Symbols.ttf")
 	for c in "◆●▲▼◀▶":
 		ok(drawn.has_char(c.unicode_at(0)), "our own font has " + c)
@@ -119,7 +141,30 @@ func logic() -> void:
 	w.flow()
 	ok(w.powered.has("bulb"), "fuse box solution works")
 	w.free()
-	# Saving
+	var valves = load("res://scripts/puzzles/valves.gd")
+	var fits := 0
+	for n in 125:
+		if valves.levels([n % 5, n / 5 % 5, n / 25]) == [5, 5, 5]:
+			fits += 1
+	ok(fits == 1 and valves.levels(valves.ANSWER) == [5, 5, 5], "steam wheels have one answer")
+	var punches = load("res://scripts/puzzles/punches.gd")
+	fits = 0
+	for n in 256: # Detective, Professor, Clara, Lady Blythe: 0 star, 1 heart, 2 moon, 3 bell.
+		var a := [n % 4, n / 4 % 4, n / 16 % 4, n / 64]
+		if range(4).all(func(k): return a.count(k) == 1) and a[0] == 0 and a[1] not in [1, 2] and a[2] != 3 and a[3] != 1:
+			fits += 1
+			ok(a == punches.ANSWER, "Mr Pike's notes lead to the answer")
+	ok(fits == 1, "Mr Pike's notes fit only one answer: %d" % fits)
+	var sig = load("res://scripts/puzzles/signal.gd")
+	for l in sig.ANSWER:
+		ok(sig.CODE.has(l), "signal letter is on the chart: " + l)
+	ok(sig.CODE.values().all(func(c): return sig.CODE.values().count(c) == 1), "no two signals look alike")
+	var piano = load("res://scripts/puzzles/piano.gd")
+	ok(not piano.TUNE.any(func(k): return k in piano.DEAD), "the tune avoids the dead keys")
+	var time = load("res://scripts/puzzles/timeline.gd")
+	ok(time.BY_CLOCK[1][0] - time.TRUE_TIME[1][0] == time.FAST, "the bumps line up at the right answer")
+
+func _saving() -> void:
 	Game.reset()
 	Game.add_clue("telegram")
 	ok(Game.step_index() == 1, "reading the telegram moves the case on")
@@ -141,13 +186,25 @@ func logic() -> void:
 	ok(Game.flag("met:finch"), "old save with the gem is not sent to speak to Finch")
 	Game.restore({"flags": {}, "clues": [], "level": "office"})
 	ok(Game.clues.is_empty() and Game.flags.is_empty(), "a fresh save is left alone")
+	# Two mysteries: each save remembers its own.
+	Story.use("nightingale")
+	Game.reset()
+	ok(Game.level == "sleeper", "the second mystery starts on the train")
+	Game.add_clue("snow")
+	Game.flags["safe"] = true
+	var train := _saved()
+	ok(Game.restore({"flags": {}, "clues": ["watch"], "level": "street"}) and Story.INFO.id == "star" and Game.clues == ["watch"], "a save with no mystery named is the first one")
+	ok(Game.restore(train) and Story.INFO.id == "nightingale" and Game.clues == ["snow"], "a train save goes back to the train, without the theatre's clues")
+	ok(not Game.restore({"case": "star", "level": "cab"}), "a save in the wrong mystery's location is refused")
+	Story.use("star")
 
 # ---------- can the player get to everything? ----------
 func reach(id: String) -> void:
+	Story.use(Story.of_level(id))
 	Game.reset()
 	for f in ["torch", "power"]:
 		Game.flags[f] = true
-	var stages := [["torch", "power"], ["prints", "cabinet", "clue:case"], ["safe", "sign"]]
+	var stages := [["torch", "power"], ["prints", "cabinet", "clue:case", "luggage"], ["safe", "sign", "clue:clock"]]
 	var dummy := Node3D.new()
 	add_child(dummy)
 	var lv := Level.new()
@@ -207,7 +264,7 @@ func reach(id: String) -> void:
 		Game.flags.erase(f)
 	Game.clues = []
 	await _sweep(lv, space, seen, start, STEP, bodies, hit)
-	Game.clues = ["gem", "case"]
+	Game.clues = ["gem", "case", "bird"]
 	await _sweep(lv, space, seen, start, STEP, bodies, hit)
 	for n in bodies:
 		ok(hit.has(n), "%s can be reached and seen" % n)
@@ -318,6 +375,69 @@ func play() -> void:
 	ok(Game.cats.size() == 5, "all five cats found")
 	ok(Game.clues.size() == Story.CLUES.size(), "all clues collected: %d" % Game.clues.size())
 	ok(Game.mistakes == 1, "one deliberate wrong guess was counted")
+
+## The second mystery, from the first line to the last.
+func play2() -> void:
+	Engine.time_scale = 8.0
+	main = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await frames(5)
+	main.new_case("nightingale")
+	_helper()
+	await until(func(): return not main.busy and main.level and main.level.id == "sleeper")
+	await do("P_dining_door", false)
+	ok(main.level.id == "sleeper", "door waits for the torch and Mr Pike")
+	await do("P_suitcase"); await do("P_ownticket"); await do("P_cat"); await do("P_musicbook"); await do("P_photo"); await do("pike")
+	await do("P_briefcase", false); await do("P_catalogue", false); await do("P_clipboard", false)
+	ok(not Game.check("clue:score") and not Game.check("clue:catalogue") and not Game.flag("punches"), "nothing is given away early")
+	await do("P_dining_door")
+	ok(main.level.id == "dining", "reached the dining car")
+	await do("P_side_door", false); await do("P_van_door", false); await do("P_piano", false)
+	ok(main.level.id == "dining" and not Game.flag("song"), "side door, van and piano all wait their turn")
+	await do("professor"); await do("clara"); await do("blythe"); await do("P_cat"); await do("P_side_door")
+	ok(main.level.id == "trackside", "reached the snow")
+	await do("P_lantern", false); await do("P_tracks"); await do("P_cat"); await do("P_plate"); await do("P_ladder")
+	ok(main.level.id == "cab", "reached the engine")
+	await do("P_valves"); await do("P_log"); await do("P_note"); await do("P_cat"); await do("P_ladder"); await do("P_side_door"); await do("P_van_door")
+	ok(main.level.id == "van", "reached the luggage van")
+	await do("P_fallen"); await do("P_case"); await do("P_ticket"); await do("P_recorder"); await do("P_routemap"); await do("P_cat"); await do("P_dining_door")
+	await do("P_clock"); await do("P_clock")
+	ok(Game.flag("timeline"), "the clock and the log are compared")
+	await do("P_side_door"); await do("P_lantern"); await do("P_side_door"); await do("P_sleeper_door")
+	await do("P_briefcase"); await do("P_clipboard"); await do("pike"); await do("P_catalogue"); await do("P_dining_door"); await do("P_piano")
+	ok(Game.step_index() == Story.STEPS.size() - 1, "only the accusation is left, but goal is: " + Game.goal())
+	await do("blythe")
+	await until(func(): return Game.flag("solved"))
+	ok(Game.cats.size() == 5, "all five cats found")
+	ok(Game.clues.size() == Story.CLUES.size(), "all clues collected: %d" % Game.clues.size())
+	ok(Game.mistakes == 1, "one deliberate wrong guess was counted")
+
+## Stopping part way through the second mystery, at the awkward moments.
+func resume2() -> void:
+	Engine.time_scale = 8.0
+	main = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await frames(5)
+	_helper()
+	Story.use("nightingale")
+	Game.reset()
+	await main.go("sleeper")
+	Game.flags["met:pike"] = true
+	Game.flags["torch"] = true
+	var saved := _saved()
+	main.show_title()
+	ok(Story.INFO.id == "star", "the title screen goes back to the theatre")
+	ok(Game.restore(saved), "train save loads")
+	await main.go(Game.level)
+	ok(main.level.id == "sleeper" and main.ui._goal.text.ends_with(Game.goal()), "continued on the train with the right goal")
+	# Close the game between a puzzle being solved and its clue being read.
+	Game.clues = ["ticket"]
+	Game.flags["punches"] = true
+	Game.restore(_saved())
+	ok(Game.check("clue:punchlist"), "the punch list is not lost")
+	Game.flags["song"] = true
+	Game.restore(_saved())
+	ok(Game.check("clue:bird"), "the bird is not lost")
 
 ## Out-of-order play, and picking a case up again part way through.
 func resume() -> void:
@@ -478,7 +598,10 @@ func saves() -> void:
 	Game.persist = true
 	var started := [0]
 	var played := [0]
-	var begin := func(): started[0] += 1
+	var which := [""]
+	var begin := func(id: String):
+		started[0] += 1
+		which[0] = id
 	var play_slot := func(n: int): played[0] = n
 	var has := func(text: String): return main.ui.modal.find_children("*", "Button", true, false).any(func(b): return b.text.begins_with(text))
 	var click := func(text: String):
@@ -490,6 +613,8 @@ func saves() -> void:
 	main.ui.title(begin, play_slot)
 	ok(not has.call("Continue") and not has.call("Case files"), "nothing to continue without a save")
 	click.call("New case")
+	ok(has.call("The Clockwork Nightingale"), "both mysteries are offered")
+	click.call("The Midnight Star")
 	ok(started[0] == 1, "first case starts straight away")
 	# Two cases side by side.
 	for n in [1, 2]:
@@ -510,7 +635,9 @@ func saves() -> void:
 	click.call("Continue case 2")
 	ok(played[0] == 2, "continue picks the latest case")
 	click.call("New case")
+	click.call("The Midnight Star")
 	ok(started[0] == 2, "new case needs no warning when there is room")
+	main.ui.title(begin, play_slot)
 	click.call("Case files")
 	click.call("Case 1:")
 	ok(played[0] == 1, "an older case can be chosen")
@@ -532,7 +659,8 @@ func saves() -> void:
 	ok(not Game.cases().has(1) and Game.cases().size() == Game.MAX_CASES - 1, "only the chosen case is deleted")
 	click.call("Back")
 	click.call("New case")
-	ok(started[0] == 3 and Game.free_slot() == 1, "the freed slot can be used")
+	click.call("The Clockwork Nightingale")
+	ok(started[0] == 3 and which[0] == "nightingale" and Game.free_slot() == 1, "the freed slot can be used")
 	# The real thing: a new case through the game itself leaves the others alone.
 	var before := Game.cases()
 	_helper()
@@ -566,13 +694,12 @@ func do(what: String, enabled := true) -> void:
 	await until(func(): return not main.busy)
 	var spot = null
 	for s in main.level.data.spots:
-		if s.n == what:
-			ok(s.body.collision_layer != 0, what + " is switched on")
+		if s.n == what and s.body.collision_layer != 0: # Two spots can share an object.
 			spot = s
 	for a in main.level.actors:
 		if a.who == what and a.visible:
 			spot = a.collider().get_meta("spot")
-	ok(spot != null, "found " + what)
+	ok(spot != null, "found, and switched on: " + what)
 	if spot == null:
 		return
 	ok(not enabled or Game.check(spot.get("need", "")), what + " is unlocked")
@@ -616,6 +743,23 @@ func _helper() -> void:
 				"safe.gd":
 					if m.value != m.ANSWER[m.entered.size()]: m.nudge(1)
 					else: m.enter()
+				"luggage.gd":
+					for i in 6:
+						if m.at[i] != i:
+							m.pick(i); m.pick(m.at.find(i)); break
+				"valves.gd":
+					for i in 3:
+						if m.set_to[i] != m.ANSWER[i]: m.turn(i, signi(m.ANSWER[i] - m.set_to[i])); break
+				"signal.gd":
+					m.pick("T" if m.typed == "" and randf() < 0.3 else m.ANSWER[m.typed.length()])
+				"punches.gd":
+					for i in 4:
+						if m.at[i] != m.ANSWER[i]: m.turn(i); break
+				"timeline.gd":
+					m.slide(5)
+				"piano.gd":
+					if m.played == 0 and randf() < 0.3: m.press(3)
+					m.press(m.TUNE[m.played])
 				"sign.gd":
 					var s: Array = m.solve(m.on)
 					if s: m.press(s[0])
@@ -625,13 +769,14 @@ func _helper() -> void:
 				continue
 			var texts := buttons.map(func(b): return b.text)
 			if "I need to think about it" in texts:
-				var want := {"Who took": Story.SUSPECTS.finch.name, "How did": Story.CLUES.timer.name, "What shows": Story.CLUES.footprints.name, "Why did": Story.CLUES.notice.name}
+				var want := {"Who took the Midnight": Story.SUSPECTS.finch.name, "How did": Story.CLUES.timer.name, "What shows": Story.CLUES.footprints.name, "Why did": Story.CLUES.notice.name} if Story.INFO.id == "star" else {"Who took the Clockwork": Story.SUSPECTS.blythe.name, "Lady Blythe was": Story.CLUES.clock.name, "What shows": Story.CLUES.ticket.name, "Why did": Story.CLUES.catalogue.name}
+				var innocent: String = Story.SUSPECTS["zoltan" if Story.INFO.id == "star" else "clara"].name
 				for l in m.find_children("*", "Label", true, false):
 					for k in want:
 						if l.text.begins_with(k):
 							var pick: String = want[k]
-							if k == "Who took" and not guessed:
-								pick = Story.SUSPECTS.zoltan.name
+							if k.begins_with("Who took") and not guessed:
+								pick = innocent
 								guessed = true
 							buttons[texts.find(pick)].pressed.emit()
 							break

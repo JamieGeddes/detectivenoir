@@ -116,3 +116,23 @@ static func centred(child: Control, anchor_y := 0.5) -> Control:
 	child.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	child.grow_vertical = Control.GROW_DIRECTION_BOTH if anchor_y == 0.5 else (Control.GROW_DIRECTION_BEGIN if anchor_y > 0.5 else Control.GROW_DIRECTION_END)
 	return root
+
+
+## Words placed by hand on a drawing: a real label, made on first use and then updated. Text drawn with
+## draw_string can come out as solid blocks after plain shapes. `at` is the middle of the line,
+## or its left end when width is 0. Not enlarged by the larger text setting, as the drawing is a fixed size.
+static func words(on: Control, key: String, s: String, at: Vector2, width: float, size: int, color: Color, f := "SpecialElite-Regular") -> void:
+	var l: Label = on.get_node_or_null(key)
+	if not l:
+		l = Label.new()
+		l.name = key
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if width > 0.0 else HORIZONTAL_ALIGNMENT_LEFT
+		l.add_theme_font_override("font", font(f))
+		l.add_theme_font_size_override("font_size", size)
+		on.add_child(l)
+	l.text = s
+	l.add_theme_color_override("font_color", color)
+	l.size = Vector2(width, 40)
+	l.position = at - Vector2(width / 2.0, 20)

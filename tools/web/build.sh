@@ -34,7 +34,7 @@ size=$(wc -c <"$out/index.pck.gz" | tr -d ' ')
 sed -i.bak "s/@PACK_VERSION@/$version/; s/@PACK_SIZE@/$size/" "$out/index.html"
 rm "$out/index.html.bak"
 if [ "${1:-}" = "--tests" ]; then # One page per part of the suite, results in the console.
-  for part in play resume controls saves logic fps; do
+  for part in play play2 resume resume2 controls saves logic fps; do
     sed "s|\"args\":\[\]|\"args\":[\"--\",\"$part\"]|" "$out/index.html" >"$out/$part.html"
   done
 fi

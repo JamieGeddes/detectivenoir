@@ -16,7 +16,7 @@ var _t := randf() * 9.0
 
 func setup(id: String) -> void:
 	who = id
-	var src: Node = load("res://assets/models/characters.glb").instantiate()
+	var src: Node = load("res://assets/models/%s.glb" % Story.INFO.cast).instantiate()
 	for part in ["body", "head"]:
 		var n: Node3D = src.find_child("%s_%s" % [id, part], true, false)
 		n.get_parent().remove_child(n)
