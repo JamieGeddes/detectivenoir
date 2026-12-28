@@ -4,7 +4,7 @@ var main_cam: Camera3D
 
 func _ready() -> void:
 	Game.persist = false
-	get_tree().create_timer(75.0).timeout.connect(func(): push_error("watchdog: too slow"); get_tree().quit(1))
+	get_tree().create_timer(40.0).timeout.connect(func(): push_error("watchdog: too slow"); get_tree().quit(1))
 	var args := OS.get_cmdline_user_args()
 	var out: String = args[0]
 	get_window().size = Vector2i(1280, 720)

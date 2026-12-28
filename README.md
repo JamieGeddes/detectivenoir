@@ -4,12 +4,13 @@
 
 [![Title screen: the Meridian Theatre on a rainy night](docs/screenshots/title.jpg)](https://jamiegeddes.github.io/detectivenoir/)
 
-Two family-friendly detective noir mysteries in first person, built with Godot 4.7 and Blender 5.2.
+Three family-friendly detective noir mysteries in first person, built with Godot 4.7 and Blender 5.2.
 
-New Albery, 1947. You are Detective Quill. Pick a mystery under New case; they can be played in either order.
+New Albery, 1940s. You are Detective Quill. Pick a mystery under New case; they can be played in any order.
 
 - **The Midnight Star:** a famous sapphire vanishes from the Meridian Theatre during a one-minute blackout.
 - **The Clockwork Nightingale:** a night train is stuck in the snow, and a priceless mechanical bird is missing from its case.
+- **The Phantom of Gull Rock:** a lighthouse goes dark, a ghostly bell tolls in the fog, and a golden ship's bell is gone.
 
 In each, explore five locations, question four suspects, solve six puzzles and name the culprit.
 
@@ -25,12 +26,14 @@ In each, explore five locations, question four suspects, solve six puzzles and n
 | Questioning a suspect | Mending the fuse box |
 | ![A lamplit dining car with snow outside the windows](docs/screenshots/dining.jpg) | ![A steam engine standing in deep snow at night](docs/screenshots/engine.jpg) |
 | The dining car | The Northern Comet, going nowhere |
+| ![A red and white lighthouse and a cottage above a jetty at night](docs/screenshots/gull_rock.jpg) | ![A lighthouse keeper beside a great glowing glass lens](docs/screenshots/lamp_room.jpg) |
+| Gull Rock | The lamp room |
 
 Taken from the desktop version; lighting differs slightly in the browser.
 
 ## Play
 
-In a browser: **https://jamiegeddes.github.io/detectivenoir/** (a computer with a keyboard and mouse; about 135 MB to download).
+In a browser: **https://jamiegeddes.github.io/detectivenoir/** (a computer with a keyboard and mouse; about 170 MB to download).
 
 On the desktop, with Godot installed:
 
@@ -56,15 +59,15 @@ Settings include black and white film mode, larger text, camera sway and three g
 
 | Path | Contents |
 |---|---|
-| `scripts/cases/midnight_star.gd`, `nightingale.gd` | Every line of dialogue, clue, goal, hint and accusation (spoilers!) |
+| `scripts/cases/midnight_star.gd`, `nightingale.gd`, `gull_rock.gd` | Every line of dialogue, clue, goal, hint and accusation (spoilers!) |
 | `scripts/story.gd` | Switches between the mysteries |
-| `scripts/levels.gd`, `scripts/cases/train_levels.gd` | Lighting, exits and interactive objects per location |
+| `scripts/levels.gd`, `scripts/cases/train_levels.gd`, `island_levels.gd` | Lighting, exits and interactive objects per location |
 | `scripts/level.gd` | Turns a Blender file plus that data into a playable place |
 | `scripts/puzzles/` | One file per puzzle |
 | `tools/blender/` | Python scripts that model everything |
 | `scripts/atmosphere.gd` | Fog, light beams and wet reflections for the browser version |
 | `tools/web/` | Browser build script, settings and loading page |
-| `tests/` | Logic tests, reachability tests and a bot that plays both cases |
+| `tests/` | Logic tests, reachability tests and a bot that plays every case |
 
 ## Rebuild assets
 
@@ -72,6 +75,7 @@ Settings include black and white film mode, larger text, camera sway and three g
     uv run --with pillow --with numpy tools/make_decals.py
     uv run --with numpy --with soundfile tools/audio/make_audio.py
     uv run --with numpy --with soundfile tools/audio/make_train_audio.py
+    uv run --with numpy --with soundfile tools/audio/make_island_audio.py
     python3 tools/fetch_textures.py                  # CC0 surface scans
     uv run --with fonttools tools/make_symbols.py    # Arrows and markers the text fonts lack
 
@@ -86,7 +90,7 @@ Every push to `main` is built and published by `.github/workflows/pages.yml`. Pu
 
 ## Test
 
-    tools/test.sh                                    # about 15 seconds
+    tools/test.sh                                    # about 20 seconds
     tools/shots.sh OUT_DIR office:-1.6,-1.9,1.62:-28:-10
 
 Object names from Blender drive behaviour: `S_` solid, `B_` box collider, `C_` invisible collider, `N_` decoration, `P_` interactive, `H_` hidden until revealed.

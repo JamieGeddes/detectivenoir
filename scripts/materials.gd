@@ -28,6 +28,9 @@ const SCANS := {
 	"rust": ["rust", 1.0, Color(0.24, 0.19, 0.17), 1.0, 0.2, 1.0],
 	"corrugated": ["worn_metal", 40.0, Color(0.9, 0.95, 1.0), 0.7, 0.7, 0.0],
 	"tread": ["worn_metal", 0.5, Color(0.7, 0.7, 0.75), 0.8, 0.6, 1.2],
+	"rock": ["limestone", 2.6, Color(0.34, 0.36, 0.37), 0.6, 0.0, 1.6],
+	"white_wall": ["plaster", 1.8, Color(0.92, 0.92, 0.88), 0.9, 0.0, 1.2],
+	"flagstone": ["concrete", 2.0, Color(0.5, 0.5, 0.5), 0.7, 0.0, 1.0],
 	"crate": ["crate", 1.3, Color(1.0, 0.8, 0.6), 0.9, 0.0, 1.2],
 }
 ## Flat colour over a scan's relief: [scan, metres, colour, roughness, metallic]
@@ -48,6 +51,11 @@ const RELIEFS := {
 	"copper": ["plaster", 0.4, Color(0.85, 0.42, 0.26), 0.3, 0.95],
 	"velvet_blue": ["velvet", 0.4, Color(0.06, 0.12, 0.3), 0.9, 0.0],
 	"linen": ["velvet", 0.3, Color(0.7, 0.67, 0.6), 0.95, 0.0],
+	"sand": ["plaster", 1.6, Color(0.34, 0.26, 0.16), 0.75, 0.0],
+	"grass": ["concrete", 0.7, Color(0.07, 0.1, 0.05), 0.95, 0.0],
+	"slate": ["concrete", 1.4, Color(0.07, 0.08, 0.1), 0.5, 0.0],
+	"lamp_red": ["plaster", 1.4, Color(0.42, 0.045, 0.035), 0.4, 0.1],
+	"rope": ["velvet", 0.05, Color(0.36, 0.28, 0.16), 0.95, 0.0],
 	"cat_fur": ["velvet", 0.12, Color(0.03, 0.028, 0.03), 0.65, 0.0],
 }
 const PLAIN := {
@@ -68,7 +76,7 @@ const EMIT := {
 	"em_sign": [Color(1.0, 0.9, 0.7), 1.4], "em_marquee": [Color(1.0, 0.88, 0.66), 0.95],
 	"em_moonwin": [Color(0.16, 0.24, 0.42), 0.9],
 	"em_fire": [Color(1.0, 0.32, 0.06), 5.0], "em_flame": [Color(1.0, 0.72, 0.3), 7.0],
-	"em_exit": [Color(0.2, 1.0, 0.45), 1.6], "em_white": [Color(1.0, 0.95, 0.85), 3.0],
+	"em_exit": [Color(0.2, 1.0, 0.45), 1.6], "em_white": [Color(1.0, 0.95, 0.85), 3.0], "em_beam": [Color(1.0, 0.9, 0.68), 9.0],
 }
 const DECAL_TILE := {"wallpaper": 1.25, "carpet_deco": 0.7, "carpet_train": 0.8}
 
@@ -114,6 +122,16 @@ static func _shader(file: String) -> ShaderMaterial:
 	return s
 
 
+## Moving water. A pool barely stirs, and glows a little.
+static func _sea(calm: bool) -> ShaderMaterial:
+	var s := _shader("sea")
+	if calm:
+		s.set_shader_parameter("swell", 0.012)
+		s.set_shader_parameter("deep", Color(0.01, 0.09, 0.1))
+		s.set_shader_parameter("glow", 0.35)
+	return s
+
+
 static func _build(n: String) -> Material:
 	var m := _surface(n)
 	if m is StandardMaterial3D and m.emission_enabled and Atmosphere.needed():
@@ -132,6 +150,7 @@ static func _surface(n: String) -> Material:
 		"roof_wet": return _wet("roofing", 2.2, Color(0.9, 0.9, 1.0), 0.62)
 		"concrete_wet": return _wet("concrete", 2.7, Color(0.5, 0.5, 0.54), 0.25)
 		"cape": return _shader("cape")
+		"sea", "pool": return _sea(n == "pool")
 		"building": return _shader("building")
 		"glass_rain": return _shader("rain_glass")
 	var m := StandardMaterial3D.new()
@@ -180,6 +199,15 @@ static func _surface(n: String) -> Material:
 		m.emission_enabled = true
 		m.emission_texture = m.albedo_texture
 		m.emission_energy_multiplier = 1.5
+	elif n == "crystal_glass": # The great lens: clear, with bright edges.
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.albedo_color = Color(0.62, 0.82, 0.86, 0.3)
+		m.roughness = 0.04
+		m.metallic = 0.3
+		m.metallic_specular = 1.0
+		m.rim_enabled = true
+		m.rim = 0.6
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	elif n in ["crystal", "sapphire"]:
 		m.albedo_color = Color(0.9, 0.95, 1.0) if n == "crystal" else Color(0.02, 0.09, 0.62)
 		m.roughness = 0.03

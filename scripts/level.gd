@@ -15,6 +15,8 @@ var atmosphere: Atmosphere
 var _all_lights: Array[Light3D] = []
 var _powered: Array = []
 var _pulses: Array = []
+var _spins: Array = [] ## [node, degrees a second]
+var _when: Array = [] ## [light, condition for it to be on]
 var _t := 0.0
 var _rain: GPUParticles3D
 var _gem_moved := false
@@ -199,6 +201,8 @@ func refresh() -> void:
 			lower_gem(false)
 		props["P_gemlamp"].visible = not Game.check("clue:gem")
 	_pw_all()
+	for w in _when:
+		w[0].visible = Game.check(w[1])
 
 
 ## Winch the odd lamp down to where the detective can reach it.
@@ -285,6 +289,10 @@ func _light(l: Array) -> void:
 		lights[o.id] = n
 	if o.get("pw", false):
 		lights.get_or_add("pw", []).append(n)
+	if o.has("if"):
+		_when.append([n, o["if"]])
+	if o.has("spin"):
+		_spins.append([n, float(o.spin)])
 	if o.has("pulse"):
 		_pulses.append([n, float(l[3]), float(o.pulse)])
 
@@ -298,6 +306,9 @@ func _environment() -> void:
 	var sm := ProceduralSkyMaterial.new()
 	sm.sky_top_color = Color(0.012, 0.018, 0.045)
 	sm.sky_horizon_color = Color(0.07, 0.075, 0.13) if data.get("outdoor", false) else Color(0.05, 0.06, 0.1)
+	if data.has("sky"):
+		sm.sky_top_color = data.sky[0]
+		sm.sky_horizon_color = data.sky[1]
 	sm.ground_bottom_color = Color(0.01, 0.01, 0.015)
 	sm.ground_horizon_color = sm.sky_horizon_color
 	sm.sun_angle_max = 0.0
@@ -445,6 +456,12 @@ func _process(dt: float) -> void:
 		else:
 			flick = 1.0 if fmod(_t, p[2] * 2.0) < p[2] * 1.4 else 0.12
 		p[0].light_energy = lerpf(p[0].light_energy, p[1] * flick * Atmosphere.gain(p[0]), minf(1.0, dt * 14.0))
+	for s in _spins:
+		s[0].global_rotate(Vector3.UP, deg_to_rad(s[1]) * dt)
+	var turning: Dictionary = data.get("turning", {})
+	for n in turning:
+		if Game.check(turning[n][0]):
+			props[n].rotate_y(deg_to_rad(turning[n][1]) * dt)
 	if props.has("N_fan"):
 		props["N_fan"].rotate_y(dt * 1.1)
 	if _rain:

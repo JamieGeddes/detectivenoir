@@ -356,4 +356,72 @@ im = im.filter(ImageFilter.GaussianBlur(3)); save(age(im, 1.3), "photo")
 im, d = new(512, 512, "#e9e2cc"); d.arc((60, 60, 452, 452), 150, 390, fill=INK, width=8); d.arc((74, 74, 438, 438), 235, 275, fill="#2f7a48", width=30); d.arc((74, 74, 438, 438), 340, 390, fill="#a8281e", width=22)
 for i in range(13): a = math.radians(150 + i * 20); d.line((256 + 150 * math.cos(a), 256 + 150 * math.sin(a), 256 + 190 * math.cos(a), 256 + 190 * math.sin(a)), fill=INK, width=6)
 T(d, (256, 370), "STEAM", font(JOS, 44, 700)); save(age(im, .5, False), "gauge")
+# ---------- The Phantom of Gull Rock ----------
+SEA = "#1f4a58"
+def bell_shape(d, x, y, s, c):
+    d.polygon([(x + a * s, y + b * s) for a, b in ((-1, .8), (-.72, .45), (-.6, -.25), (-.38, -.7), (0, -.85), (.38, -.7), (.6, -.25), (.72, .45), (1, .8))], fill=c); d.ellipse((x - s * .2, y + s * .7, x + s * .2, y + s * 1.08), fill=c); d.arc((x - s * .22, y - s * 1.2, x + s * .22, y - s * .76), 0, 360, fill=c, width=max(3, int(s * .1)))
+
+im, d = new(900, 1240, "#16323e"); d.pieslice((-500, -500, 1400, 1400), 18, 34, fill="#2c5260"); d.pieslice((-500, -500, 1400, 1400), 146, 162, fill="#2c5260"); d.rectangle((28, 28, 872, 1212), outline=GOLD, width=10)
+T(d, (450, 110), "GULL ROCK LIGHTHOUSE", font(JOS, 54, 700), CREAM); fit(d, 450, 215, "A PARTY FOR", LIME, 560, CREAM); fit(d, 450, 325, "THE MARIGOLD", LIME, 760, GOLD)
+d.polygon([(385, 860), (515, 860), (490, 480), (410, 480)], fill=CREAM); [d.polygon([(410 - 25 * t0, 480 + 380 * t0), (490 + 25 * t0, 480 + 380 * t0), (490 + 25 * t1, 480 + 380 * t1), (410 - 25 * t1, 480 + 380 * t1)], fill=RED) for t0, t1 in ((.2, .42), (.64, .86))]; d.rectangle((405, 420, 495, 480), fill="#ffe08a"); d.polygon([(395, 422), (505, 422), (450, 375)], fill=RED)
+d.polygon([(130, 910), (250, 850), (420, 845), (620, 850), (780, 915)], fill="#0c1c24"); bell_shape(d, 210, 640, 70, GOLD); bell_shape(d, 690, 640, 70, GOLD)
+T(d, (450, 985), "Saturday 20 March 1948", font(LIME, 56), CREAM); T(d, (450, 1060), "A hundred years since the wreck", font(JOS, 42, 600), CREAM); T(d, (450, 1130), "Cake at nine.  Bell at midnight.", font(JOS, 46, 700), GOLD); save(age(im, .5, False), "poster_marigold")
+
+im, d = new(900, 1200, "#ece6d0"); T(d, (450, 80), "COASTGUARD RADIO LOG", font(JOS, 56, 700), SEA); T(d, (450, 140), "Saturday 20 March 1948", font(TYPE, 38)); d.line((50, 180, 850, 180), fill=INK, width=4)
+for i, (t, c, *ls) in enumerate((("9.02", INK, "Gull Rock calling. Hester Crane", "says her light is OUT."), ("9.02", RED, "Can hear a bell ringing. Can", "also hear somebody singing."), ("9.08", INK, "Hester still on the air, warning", "ships. Bell still ringing."), ("9.14", RED, "It is Captain Dredge, on his", "boat. He is on verse twelve."), ("9.20", INK, "Bell stops. Hester signs off to", "look for it."), ("9.21", RED, "Verse nineteen. At last."))):
+    y = 240 + i * 145; T(d, (55, y), t, font(TYPE, 42), c, "lm"); para(d, 185, y, ls, font(TYPE, 36), 50, c); d.line((50, y + 92, 850, y + 92), fill="#b9b196", width=2)
+T(d, (845, 1150), "Kept by: P. Winkle", font(TYPE, 34), a="rm"); save(age(im, .6), "radiolog")
+
+im, d = new(900, 1200, "#e8e6da"); T(d, (450, 90), "The Lights Board", font(LIME, 76), SEA); T(d, (450, 155), "New Albery", font(JOS, 38, 600), SEA); d.line((60, 195, 840, 195), fill=SEA, width=5)
+para(d, 75, 285, ["Dear Miss Crane,", "", "Gull Rock costs a great deal", "to run. We are thinking of", "closing it this summer.", "", "If enough visitors come to", "see the famous golden bell,", "we shall think again.", "", "Please polish it.", "", "Yours, in triplicate,", "The Board"], font(TYPE, 45), 62); save(age(im, .5), "boardletter")
+
+im, d = new(760, 1080, "#e6dcc0"); T(d, (380, 85), "PISTON & SONS", font(LIME, 72)); T(d, (380, 145), "Boat Engines", font(JOS, 40, 600)); d.line((50, 185, 710, 185), fill=INK, width=4)
+para(d, 60, 260, ["To: Captain S. Dredge", "For: one new engine", "", "Price            £120", "Paid, October     £10", "Paid, November    £10", "Paid, December    £10", "Paid, January     £10"], font(TYPE, 40), 62); d.line((50, 735, 710, 735), fill=INK, width=3); T(d, (60, 790), "STILL TO PAY", font(TYPE, 46), RED, "lm"); T(d, (700, 790), "£80", font(LIME, 76), RED, "rm")
+T(d, (380, 915), "Please hurry up. We are", font(TYPE, 38)); T(d, (380, 965), "running out of red ink.", font(TYPE, 38)); save(age(im, .8), "bill")
+
+S = 1024; im, d = new(S, S, "#a83028"); d.ellipse((0, 0, 1024, 1024), fill="#e3d6b0"); d.ellipse((24, 24, 1000, 1000), outline="#a83028", width=14)
+T(d, (512, 170), "ALBERY RADIO", font(JOS, 74, 700), "#a83028"); T(d, (512, 265), "SOUND EFFECTS  No. 12", font(JOS, 56, 700)); T(d, (512, 375), "Ship's bell,", font(LIME, 92)); T(d, (230, 512), "tolling", font(LIME, 74)); T(d, (800, 512), "3 mins", font(LIME, 74)); d.ellipse((472, 472, 552, 552), fill="#100d0c"); T(d, (512, 690), "(Not a real ship)", font(JOS, 50, 500))
+q = Image.new("RGBA", (S, S), (0, 0, 0, 0)); T(ImageDraw.Draw(q), (512, 820), "O. Wisp", font(TYPE, 100), (60, 60, 90, 255)); im.paste(q, (0, 0), q); save(age(im, .4, False), "recordlabel")
+
+def bootsole(d, x, y, s, dark, bare):
+    d.ellipse((x - 150 * s, y - 470 * s, x + 150 * s, y + 90 * s), fill=dark); d.polygon([(x - 118 * s, y + 130 * s), (x + 118 * s, y + 130 * s), (x + 112 * s, y + 330 * s), (x + 60 * s, y + 390 * s), (x - 60 * s, y + 390 * s), (x - 112 * s, y + 330 * s)], fill=dark)
+    d.polygon([(x - 28 * s, y + 396 * s), (x + 82 * s, y + 396 * s), (x + 27 * s, y + 290 * s)], fill=bare)
+    for r in range(-3, 4):
+        w = 104 * math.sqrt(max(.1, 1 - (r / 4) ** 2)) * s
+        for q in (-1, 0, 1): px, py = x + q * w * .74, y + (-190 + r * 68) * s; d.polygon([(px, py - 25 * s), (px + 25 * s, py), (px, py + 25 * s), (px - 25 * s, py)], fill=bare)
+    for n in range(6):
+        if n != 4: px, py = x + (-68 + (n % 3) * 68) * s, y + (172 + (n // 3) * 58) * s; d.ellipse((px - 15 * s, py - 15 * s, px + 15 * s, py + 15 * s), fill=bare)
+im, d = new(900, 1200, "#a68a5c"); bootsole(d, 450, 590, 1.12, "#5c4628", "#a68a5c"); im = im.filter(ImageFilter.GaussianBlur(3)); a = np.asarray(im, float) + (nrng.random((1200, 900, 1)) - .5) * 34; im = Image.fromarray(a.clip(0, 255).astype("uint8")); d = ImageDraw.Draw(im)
+d.rectangle((40, 60, 96, 1140), fill="#d9b24a"); [d.line((40, 60 + 36 * i, 40 + (40 if i % 5 == 0 else 22), 60 + 36 * i), fill=INK, width=4) for i in range(31)]; save(age(im, .7), "bootprint")
+
+im, d = new(1100, 1000, "#4a3a28")
+def torn(w, h, c):
+    p = Image.new("RGBA", (w, h), (0, 0, 0, 0)); e = [(rnd.randint(4, 30), y) for y in range(0, h, 26)]; ImageDraw.Draw(p).polygon(e + [(20, h), (w - 6, h - 6), (w - 6, 6), (20, 0)][0:3] + [(w - 6, 4)], fill=c); return p, ImageDraw.Draw(p)
+def puffin(d, x, y, s):
+    d.ellipse((x - s * .6, y - s, x + s * .6, y + s), fill="#1c1a1c"); d.ellipse((x - s * .2, y - s * .75, x + s * .6, y + s * .92), fill="#efe8d4"); d.ellipse((x - s * .35, y - s * 1.6, x + s * .5, y - s * .7), fill="#1c1a1c"); d.ellipse((x - s * .05, y - s * 1.5, x + s * .5, y - s * .82), fill="#efe8d4"); d.polygon([(x + s * .42, y - s * 1.42), (x + s * 1.0, y - s * 1.12), (x + s * .42, y - s * .88)], fill="#d8642a"); d.ellipse((x + s * .17, y - s * 1.3, x + s * .29, y - s * 1.18), fill="#1c1a1c"); [d.polygon([(x + q * s, y + s * .95), (x + q * s + s * .3, y + s * 1.2), (x + q * s - s * .2, y + s * 1.2)], fill="#d8642a") for q in (-.2, .25)]
+p, q = torn(560, 780, "#e4d8b6"); T(q, (300, 70), "Birds of the Coast", font(LIME, 42)); T(q, (300, 130), "48. The Puffin", font(TYPE, 40)); puffin(q, 280, 370, 120); para(q, 60, 580, ["A small, stout seabird", "with a very big beak.", "It is not a parrot."], font(TYPE, 34), 50)
+for x, y0 in ((180, 0), (390, 0), (90, 0)): q.line([(x, y0), (x + 50, 260), (x - 30, 520), (x + 40, 780)], fill="#b8a77e", width=4)
+o = p.rotate(9, expand=True, resample=Image.BICUBIC); im.paste(o, (30, 60), o)
+p, q = torn(500, 640, "#dccfa8"); T(q, (270, 70), "49. The Oystercatcher", font(TYPE, 34)); para(q, 50, 150, ["Black and white, with", "a long orange beak.", "Lives on the beach.", "Goes to bed when", "the tide comes in."], font(TYPE, 34), 54); [q.line([(x, 0), (x - 40, 220), (x + 30, 430), (x, 640)], fill="#b8a77e", width=4) for x in (150, 340)]
+o = p.rotate(-13, expand=True, resample=Image.BICUBIC); im.paste(o, (500, 250), o); save(age(im, .8), "stuffing")
+
+im, d = new(1400, 960, "#e8deC0".lower()); d.rectangle((690, 0, 710, 960), fill="#b9a988"); T(d, (345, 80), "Birds I Have Seen", font(LIME, 58)); T(d, (345, 140), "Dr A. Tull", font(TYPE, 38))
+para(d, 60, 240, ["Seagulls ........ 60", "Oystercatchers .. 41", "A brown one ..... 1", "Penguins ........ 3", "Another brown one 1", "Flamingo ........ 1", "    (or a pink towel)"], font(TYPE, 44), 88); d.line((60, 535, 620, 535), fill=RED, width=4)
+T(d, (1050, 80), "46. The Cormorant", font(TYPE, 40)); d.ellipse((960, 260, 1120, 500), fill="#23262a"); d.line([(1050, 290), (1090, 200), (1060, 150)], fill="#23262a", width=44, joint="curve"); d.polygon([(1070, 135), (1175, 160), (1070, 172)], fill="#c09a4a"); [d.line((x, 490, x, 560), fill="#23262a", width=12) for x in (1015, 1065)]; para(d, 780, 640, ["Large, black, and always", "looks slightly cross."], font(TYPE, 40), 58)
+for k in range(4): d.polygon([(712 + k * 9, 960)] + [(716 + k * 9 + rnd.randint(0, 22), y) for y in range(960, -1, -30)] + [(712 + k * 9, 0)], fill=("#d8cba4", "#cfc198")[k % 2])
+T(d, (1050, 850), "(pages 47 to 50 are missing)", font(TYPE, 36), RED); save(age(im, .6), "birdbook")
+
+im, d = new(760, 1040, "#e9e2cb"); d.rectangle((24, 24, 736, 1016), outline=SEA, width=10); fit(d, 380, 95, "TIDE TABLE", LIME, 600, SEA); T(d, (380, 165), "Gull Rock, 20 March 1948", font(TYPE, 38)); d.rectangle((60, 205, 700, 262), fill=SEA); T(d, (190, 236), "Time", font(JOS, 38, 700), CREAM); T(d, (520, 236), "Height of sea", font(JOS, 38, 700), CREAM)
+for i, (t, h) in enumerate((("6 pm", "1.2 metres"), ("7 pm", "2.5 metres"), ("8 pm", "3.8 metres"), ("9 pm", "4.7 metres"), ("10 pm", "4.3 metres"), ("11 pm", "3.0 metres"), ("Midnight", "1.6 metres"))): y = 305 + i * 72; T(d, (190, y), t, font(TYPE, 44)); T(d, (520, y), h, font(TYPE, 44)); d.line((60, y + 36, 700, y + 36), fill="#b9b196", width=2)
+T(d, (380, 850), "The beach is 2 metres up.", font(TYPE, 42), RED); T(d, (380, 905), "When the sea is higher than", font(TYPE, 36)); T(d, (380, 950), "that, there is no beach.", font(TYPE, 36)); save(age(im, .5), "tidetable")
+
+im, d = new(900, 1200, "#e2d6b4"); T(d, (450, 95), "GRUBB & GRUBB", font(LIME, 84)); T(d, (450, 160), "Gold bought and melted", font(JOS, 40, 600)); d.line((60, 200, 840, 200), fill=INK, width=4)
+para(d, 75, 290, ["Dear Dr Tull,", "", "Yes, we will take one gold", "ship's bell. We will pay", "", "", "", "No questions asked.", "Bring it on Sunday. We melt", "on Mondays.", "", "P.S. Good idea about the", "birds. Do read up on them."], font(TYPE, 46), 62); T(d, (450, 603), "£9,000", font(LIME, 130), RED); save(age(im, .8), "order")
+
+im, d = new(1400, 1000, "#7f9c9a")   # the smugglers' chart: south at the top
+pts = [(700 + (610 + 26 * math.sin(a * 5)) * math.cos(a), 500 + (420 + 24 * math.cos(a * 7)) * math.sin(a)) for a in [2 * math.pi * i / 90 for i in range(90)]]; d.polygon(pts, fill="#d9c592"); d.line(pts + pts[:2], fill="#5a4426", width=8, joint="curve")
+for i in range(26): a = i * .7; x, y = 700 + 670 * math.cos(a), 500 + 470 * math.sin(a); d.arc((x - 26, y - 12, x + 26, y + 16), 200, 340, fill="#56706e", width=5)
+d.ellipse((880, 330, 1120, 570), outline="#5a4426", width=9); T(d, (1000, 300), "Lighthouse", font(TYPE, 38)); d.rectangle((300, 650, 520, 760), outline="#5a4426", width=9); T(d, (410, 800), "Cottage", font(TYPE, 38)); d.ellipse((370, 260, 450, 340), fill="#5a4426"); d.ellipse((386, 276, 434, 324), fill="#7f9c9a"); T(d, (410, 230), "Well", font(TYPE, 38))
+c = (720, 780); d.line((c[0], c[1] - 80, c[0], c[1] + 80), fill="#5a4426", width=7); d.line((c[0] - 80, c[1], c[0] + 80, c[1]), fill="#5a4426", width=7); d.polygon([(c[0], c[1] + 105), (c[0] - 22, c[1] + 40), (c[0] + 22, c[1] + 40)], fill=RED); T(d, (c[0] + 46, c[1] + 84), "N", font(LIME, 50), RED); T(d, (c[0] + 36, c[1] - 84), "S", font(LIME, 40)); T(d, (c[0] - 106, c[1]), "E", font(LIME, 40)); T(d, (c[0] + 108, c[1]), "W", font(LIME, 40))
+T(d, (700, 150), "Ye Chart of Gull Rock", font(LIME, 58)); para(d, 660, 400, ["Start at the well", "and don't be slow..."], font(TYPE, 32), 44, a="mm"); save(age(im), "chart")
 print(len(list(OUT.glob("*.png"))), "decals")

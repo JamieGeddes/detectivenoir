@@ -214,6 +214,9 @@ func _hint() -> String:
 	if h == "HINT_SIGN":
 		var sign: GDScript = load("res://scripts/puzzles/sign.gd")
 		h = sign.hint(ui.modal.on if ui.modal is Puzzle and ui.modal.get_script() == sign else sign.START)
+	elif h == "HINT_PRISMS":
+		var prisms: GDScript = load("res://scripts/puzzles/prisms.gd")
+		h = prisms.hint(ui.modal.on if ui.modal is Puzzle and ui.modal.get_script() == prisms else prisms.START)
 	return h
 
 
@@ -282,6 +285,8 @@ func inspect(id: String, then_resume := true) -> void:
 	await i.finished
 	ui.close()
 	Game.add_clue(id)
+	if Story.CLUES[id].has("sound"):
+		Sfx.play(Story.CLUES[id].sound, 1.0, -4.0)
 	if then_resume:
 		resume()
 	if Story.AFTER.has(id):
@@ -436,6 +441,28 @@ func _solved(id: String) -> void:
 		"piano":
 			Game.set_flag("song")
 			await inspect("bird", false)
+		"jugs":
+			Game.set_flag("power")
+			Sfx.play("engine", 1.0, -4.0)
+			ui.subtitle("It coughs, it splutters, and it's off! We have electricity.", 6.0)
+		"prisms":
+			Game.set_flag("lamp")
+			Sfx.play("power")
+			cutaway([-1.2, -2.5, 1.7], [0.3, 0.6, 1.75])
+			ui.subtitle("There she shines! Every ship for twenty miles can see that.", 5.0)
+			await get_tree().create_timer(4.5).timeout
+		"chart":
+			Game.set_flag("hatch")
+			ui.subtitle("Under the barrel in the bottom of the lighthouse. Let's see if the smugglers told the truth.", 6.0)
+		"boots":
+			Game.set_flag("boots")
+			await inspect("stuffing", false)
+		"tide":
+			Game.set_flag("tide")
+			ui.subtitle("Nobody was standing on that beach at nine o'clock, unless they were a fish. I'd like a look in his coat pockets.", 8.0)
+		"ropes":
+			Game.set_flag("ropes")
+			await inspect("bell", false)
 
 
 func accuse() -> void:

@@ -220,8 +220,7 @@ func restore(d: Dictionary) -> bool:
 	level = d.get("level", level)
 	if Story.INFO.id == "star":
 		_repair()
-	else:
-		_repair_train()
+	_repair_unread()
 	return level in Story.INFO.levels
 
 
@@ -240,8 +239,8 @@ func _repair() -> void:
 
 
 ## The game was closed after a puzzle was solved, before the clue it leads to was read.
-func _repair_train() -> void:
-	for p in [["punches", "punchlist"], ["song", "bird"]]:
+func _repair_unread() -> void:
+	for p in Story.INFO.get("repairs", []):
 		if flag(p[0]) and p[1] not in clues:
 			clues.append(p[1])
 

@@ -89,6 +89,30 @@ func _ready() -> void:
 					await get_tree().create_timer(0.3).timeout
 				await enter("sleeper", ["torch", "power", "met:pike"], [])
 				main.player.place(Levels.v([14.75, -0.2, 0]), 0); main.talk("pike"); await get_tree().create_timer(1.0).timeout; await snap("talk_pike")
+		"island1", "island2":
+			Story.use("gullrock")
+			var all := Story.CLUES.keys()
+			await enter("cottage", ["torch", "power", "lamp", "met:ottoline", "met:tull"], all.slice(0, 9))
+			if a[1] == "island1":
+				for p in ["jugs", "prisms", "chart", "boots", "tide", "ropes"]:
+					main.puzzle(p)
+					if p == "jugs": main.ui.modal.fill(0); main.ui.modal.pour(0)
+					if p == "tide": main.ui.modal.turn(1); main.ui.modal.raise(1)
+					await snap(p); main.ui.modal.closed.emit()
+					await get_tree().create_timer(0.3).timeout
+				Game.clues = all.duplicate(); main.hold(); main.ui.notebook(func(): pass); await snap("notebook")
+				main.ui.choose_case(func(_s): pass, func(): pass); await snap("choose")
+			else:
+				for w in [["ottoline", [1.6, 0.8]], ["tull", [-0.45, 0.9]]]:
+					main.player.place(Levels.v([w[1][0], w[1][1], 0]), 0); main.talk(w[0]); await get_tree().create_timer(1.0).timeout; await snap("talk_" + w[0]); main.ui.close()
+				for c in ["record", "binoculars", "bell", "radiolog", "stuffing", "order"]:
+					main.inspect(c); await snap("item_" + c)
+					if Story.CLUES[c].has("turn"):
+						main.ui.modal._pivot.global_basis = Basis(Quaternion((main.ui.modal.clue.turn as Vector3).normalized(), Vector3.BACK)); await snap("item_%s_turned" % c)
+					main.ui.modal._close()
+					await get_tree().create_timer(0.3).timeout
+				await enter("shore", ["torch", "power", "met:ottoline"], [])
+				main.player.place(Levels.v([4.4, -2.9, 0]), 180); main.talk("captain"); await get_tree().create_timer(1.0).timeout; await snap("talk_captain")
 		"d":
 			await enter("rooftop", ["torch", "power", "prints", "cabinet", "safe"], [])
 			main.puzzle("sign"); await snap("sign"); main.ui.modal.closed.emit()
