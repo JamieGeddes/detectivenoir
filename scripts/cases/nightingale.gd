@@ -15,6 +15,7 @@ const INFO := {
 	"not_evidence": ["bird"],
 	"named": "Lady Honoria Blythe. You nearly had us all fooled.",
 	"finale": ["dining", "clue:bird", "Everyone's here, and the bird is singing. Time to tell them how it was done."],
+	"repairs": [["punches", "punchlist"], ["song", "bird"]], # Puzzles that lead straight to a clue.
 }
 
 const ARRIVE := {

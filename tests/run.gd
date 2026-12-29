@@ -1,5 +1,5 @@
 extends Node
-## Test runner. Args after --: logic | reach LEVEL | play | play2 | resume2 | resume | controls | saves | fps
+## Test runner. Args after --: logic | reach LEVEL | play | play2 | play3 | resume3 | resume2 | resume | controls | saves | fps [LEVEL ...]
 var fails := 0
 var checks := 0
 
@@ -21,22 +21,24 @@ func _ready() -> void:
 		"play": await play()
 		"play2": await play2()
 		"resume2": await resume2()
+		"play3": await play3()
+		"resume3": await resume3()
 		"resume": await resume()
 		"controls": await controls()
 		"saves": await saves()
-		"fps": await fps()
+		"fps": await fps(a.slice(1))
 	print("RESULT %s: %d checks, %d failed" % [" ".join(a), checks, fails])
 	Engine.time_scale = 1.0
 	get_tree().quit(1 if fails else 0)
 
 ## Frame rate in each location. Only means anything in a window or a browser.
-func fps() -> void:
+func fps(only: PackedStringArray) -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
-	for l in Levels.DATA:
+	for l in only if only else PackedStringArray(Levels.DATA.keys()):
 		Story.use(Story.of_level(l))
 		Game.reset()
-		for f in ["torch", "power"]:
+		for f in ["torch", "power", "lamp"]:
 			Game.flags[f] = true
 		var t := Time.get_ticks_msec()
 		await main.go(l)
@@ -105,7 +107,7 @@ func _logic_of_case() -> void:
 			if k.begins_with("clue:"):
 				ok(Story.CLUES.has(k.substr(5)), "condition refers to a real clue: " + c)
 	for id in Story.CLUES:
-		ok(clue_spots.has(id) or id in ["policy", "notice", "punchlist", "bird"], "clue can be found: " + id)
+		ok(clue_spots.has(id) or id in ["policy", "notice", "punchlist", "bird", "stuffing", "bell"], "clue can be found: " + id)
 	for s in Story.STEPS:
 		ok(s.hints.size() > 0, "goal has a hint: " + s.goal)
 	for k in Story.AFTER:
@@ -115,7 +117,9 @@ func _logic_of_case() -> void:
 			ok(Story.CLUES.has(other), "other accepted answer exists: " + other)
 		ok(q.answer not in Story.INFO.not_evidence, "answer is offered: " + str(q.answer))
 		ok(q.answer in (Story.SUSPECTS if q.kind == "suspect" else Story.CLUES), "accusation answer exists")
-	ok(Story.ACCUSE[0].wrong.size() == Story.SUSPECTS.size() - 1, "every innocent suspect has an explanation")
+		if q.kind == "suspect":
+			for who in Story.SUSPECTS:
+				ok(who == q.answer or q.wrong.has(who), "wrong guess is explained: %s, %s" % [q.q, who])
 	print("  %s: %d clues, %d goals" % [Story.INFO.title, Story.CLUES.size(), Story.STEPS.size()])
 
 func _puzzles() -> void:
@@ -163,6 +167,49 @@ func _puzzles() -> void:
 	ok(not piano.TUNE.any(func(k): return k in piano.DEAD), "the tune avoids the dead keys")
 	var time = load("res://scripts/puzzles/timeline.gd")
 	ok(time.BY_CLOCK[1][0] - time.TRUE_TIME[1][0] == time.FAST, "the bumps line up at the right answer")
+	_island_puzzles()
+
+func _island_puzzles() -> void:
+	var prisms = load("res://scripts/puzzles/prisms.gd")
+	ok(prisms.trace(prisms.SOLVED).out and not prisms.trace(prisms.START).out, "the lens starts crooked and can be set straight")
+	var fits := 0
+	for n in 1 << prisms.AT.size():
+		var st: Array = range(prisms.AT.size()).map(func(i): return n >> i & 1)
+		if prisms.trace(st).out and prisms.trace(st).lit.size() == prisms.AT.size():
+			fits += 1
+	ok(fits == 1, "one setting uses every prism: %d" % fits)
+	var chart = load("res://scripts/puzzles/chart.gd")
+	var spot: Vector2i = chart.WELL
+	for leg in chart.RHYME: # South is at the top of this chart.
+		spot += Vector2i(-leg[2], leg[1])
+		ok(Rect2i(0, 0, chart.COLS, chart.ROWS).has_point(spot), "the rhyme stays on the chart")
+	ok(spot == chart.answer(), "the rhyme leads to the answer")
+	var boots = load("res://scripts/puzzles/boots.gd")
+	var same: Array = range(boots.PAIRS.size()).filter(func(i): return boots.PAIRS[i].slice(1) == boots.PRINT)
+	ok(same == [boots.ANSWER], "one pair of boots matches the print")
+	var tide = load("res://scripts/puzzles/tide.gd")
+	ok(tide.tide_at(tide.HOUR) > tide.SAND, "the beach is under water at the hour in question")
+	ok(tide.tide_at(tide.HOUR) in tide.heights(), "and the sea can be set to that height")
+	var drawn := true
+	for h in range(5, 48): # Tenths of a metre, with the waves at different moments.
+		for t in 10:
+			drawn = drawn and not Geometry2D.triangulate_polygon(tide.sea(tide.surface(250.0 - h * 4.2, t * 0.35))).is_empty()
+	ok(drawn, "the sea can be drawn at every height")
+	var ropes = load("res://scripts/puzzles/ropes.gd")
+	for k in ropes.PATHS[0].size():
+		var cols: Array = ropes.PATHS.map(func(q): return q[k])
+		ok(range(4).all(func(c): return c in cols), "no two ropes share a place, row %d" % k)
+	ok(ropes.THINGS[ropes.PATHS[ropes.ANSWER][-1]] == "sack", "the right rope ends at the sack")
+	# Every state of the two cans that can be reached, and whether 4 litres is among them.
+	var seen := {[0, 0]: 0}
+	var todo := [[0, 0]]
+	while todo:
+		var c: Array = todo.pop_front()
+		for n in [[5, c[1]], [c[0], 3], [0, c[1]], [c[0], 0], [c[0] - mini(c[0], 3 - c[1]), c[1] + mini(c[0], 3 - c[1])], [c[0] + mini(c[1], 5 - c[0]), c[1] - mini(c[1], 5 - c[0])]]:
+			if not seen.has(n):
+				seen[n] = seen[c] + 1
+				todo.append(n)
+	ok(seen.get([4, 0], 99) in range(5, 9) or seen.get([4, 3], 99) in range(5, 9), "4 litres can be measured, but not at once")
 
 func _saving() -> void:
 	Game.reset()
@@ -204,7 +251,7 @@ func reach(id: String) -> void:
 	Game.reset()
 	for f in ["torch", "power"]:
 		Game.flags[f] = true
-	var stages := [["torch", "power"], ["prints", "cabinet", "clue:case", "luggage"], ["safe", "sign", "clue:clock"]]
+	var stages := [["torch", "power"], ["prints", "cabinet", "clue:case", "luggage", "lamp", "hatch", "clue:tidetable"], ["safe", "sign", "clue:clock", "at:cave"]]
 	var dummy := Node3D.new()
 	add_child(dummy)
 	var lv := Level.new()
@@ -264,7 +311,7 @@ func reach(id: String) -> void:
 		Game.flags.erase(f)
 	Game.clues = []
 	await _sweep(lv, space, seen, start, STEP, bodies, hit)
-	Game.clues = ["gem", "case", "bird"]
+	Game.clues = ["gem", "case", "bird", "bell"]
 	await _sweep(lv, space, seen, start, STEP, bodies, hit)
 	for n in bodies:
 		ok(hit.has(n), "%s can be reached and seen" % n)
@@ -438,6 +485,80 @@ func resume2() -> void:
 	Game.flags["song"] = true
 	Game.restore(_saved())
 	ok(Game.check("clue:bird"), "the bird is not lost")
+
+## The third mystery, from the first line to the last.
+func play3() -> void:
+	Engine.time_scale = 8.0
+	main = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await frames(5)
+	main.new_case("gullrock")
+	_helper()
+	await until(func(): return not main.busy and main.level and main.level.id == "cottage")
+	await do("P_front_door_c", false)
+	ok(main.level.id == "cottage", "door waits for the torch and Ottoline")
+	await do("P_coat"); await do("ottoline"); await do("tull"); await do("P_cat")
+	await do("P_tullcoat", false); await do("P_bootrack", false); await do("P_chart", false); await do("P_birdbook", false); await do("P_binoculars", false)
+	ok(Game.clues.is_empty() and not Game.flag("hatch") and not Game.flag("boots"), "nothing is given away early")
+	await do("P_front_door_c")
+	ok(main.level.id == "shore", "reached the shore")
+	await do("P_tower_door", false); await do("P_gramophone", false)
+	ok(main.level.id == "shore" and Game.clues.is_empty(), "lighthouse and rocks wait their turn")
+	await do("captain"); await do("P_bill"); await do("P_cat"); await do("P_tower_door")
+	ok(main.level.id == "tower", "reached the lighthouse")
+	await do("P_stairs", false)
+	await do("P_hook"); await do("P_tap"); await do("P_generator"); await do("P_cat"); await do("P_barrel"); await do("P_stairs")
+	ok(main.level.id == "lamproom", "reached the lamp room")
+	await do("P_lens", false)
+	ok(not Game.flag("lamp"), "the lens waits for its keeper")
+	await do("hester"); await do("P_lens"); await do("P_radiolog"); await do("P_boardletter"); await do("P_cat"); await do("P_down")
+	await do("P_exit_door_t"); await do("P_gramophone"); await do("P_cottage_door")
+	await do("ottoline"); await do("P_chart")
+	ok(Game.flag("hatch"), "the rhyme is followed")
+	await do("P_front_door_c"); await do("P_tower_door"); await do("P_hatch")
+	ok(main.level.id == "cave", "reached the cave")
+	await do("P_ropes", false); await do("P_bootprint"); await do("P_cat"); await do("P_up_cottage")
+	ok(main.level.id == "cottage", "the short cut works")
+	await do("P_bootrack"); await do("P_birdbook"); await do("P_binoculars"); await do("tull")
+	await do("P_front_door_c"); await do("P_tideboard"); await do("P_tideboard")
+	ok(Game.flag("tide"), "the story is tested against the tide")
+	await do("P_cottage_door"); await do("P_tullcoat"); await do("P_logdoor")
+	ok(main.level.id == "cave", "the log store leads back down")
+	await do("P_ropes")
+	ok(Game.step_index() == Story.STEPS.size() - 1, "only the accusation is left, but goal is: " + Game.goal())
+	await do("P_up_cottage"); await do("hester")
+	await until(func(): return Game.flag("solved"))
+	ok(Game.cats.size() == 5, "all five cats found")
+	ok(Game.clues.size() == Story.CLUES.size(), "all clues collected: %d" % Game.clues.size())
+	ok(Game.mistakes == 1, "one deliberate wrong guess was counted")
+
+## Stopping part way through the third mystery, at the awkward moments.
+func resume3() -> void:
+	Engine.time_scale = 8.0
+	main = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await frames(5)
+	_helper()
+	Story.use("gullrock")
+	Game.reset()
+	await main.go("shore")
+	for f in ["torch", "met:ottoline", "met:captain", "power", "met:hester", "lamp"]:
+		Game.flags[f] = true
+	var saved := _saved()
+	main.show_title()
+	ok(Game.restore(saved) and Story.INFO.id == "gullrock", "island save loads")
+	await main.go(Game.level)
+	ok(main.level.id == "shore" and main.ui._goal.text.ends_with(Game.goal()), "continued on the island with the right goal")
+	var glow = main.level.find_child("N_lensglow", true, false)
+	ok(glow != null and glow.visible, "the lighthouse is still lit")
+	for p in [["boots", "stuffing"], ["ropes", "bell"]]: # Closed between a puzzle and its clue.
+		Game.flags[p[0]] = true
+		Game.restore(_saved())
+		ok(Game.check("clue:" + p[1]), "clue is not lost: " + p[1])
+	await main.go("cottage")
+	ok(main.level.actors.filter(func(a): return a.visible).size() == 4, "everyone gathers in the cottage for the ending")
+	await main.go("cave")
+	ok(main.player.underfoot() == "sand", "footsteps in the cave sound like sand")
 
 ## Out-of-order play, and picking a case up again part way through.
 func resume() -> void:
@@ -613,7 +734,8 @@ func saves() -> void:
 	main.ui.title(begin, play_slot)
 	ok(not has.call("Continue") and not has.call("Case files"), "nothing to continue without a save")
 	click.call("New case")
-	ok(has.call("The Clockwork Nightingale"), "both mysteries are offered")
+	ok(has.call("The Clockwork Nightingale"), "every mystery is offered")
+	ok(has.call("The Phantom of Gull Rock"), "including the newest")
 	click.call("The Midnight Star")
 	ok(started[0] == 1, "first case starts straight away")
 	# Two cases side by side.
@@ -690,8 +812,11 @@ func until(f: Callable, limit := 4000) -> void:
 		await get_tree().process_frame
 	ok(n < limit, "waited too long (goal: %s)" % Game.goal())
 
+var _with := "" ## Who the bot is talking to.
+
 func do(what: String, enabled := true) -> void:
 	await until(func(): return not main.busy)
+	_with = what
 	var spot = null
 	for s in main.level.data.spots:
 		if s.n == what and s.body.collision_layer != 0: # Two spots can share an object.
@@ -760,6 +885,22 @@ func _helper() -> void:
 				"piano.gd":
 					if m.played == 0 and randf() < 0.3: m.press(3)
 					m.press(m.TUNE[m.played])
+				"jugs.gd":
+					if m.has == [0, 0] or m.has == [0, 2]: m.fill(0)
+					elif m.has[1] == 3: m.empty(1)
+					else: m.pour(0)
+				"prisms.gd":
+					for i in m.on.size():
+						if m.on[i] != m.SOLVED[i]: m.turn(i); break
+				"chart.gd":
+					m.pick(m.WELL if randf() < 0.3 else m.answer())
+				"boots.gd":
+					m.pick(0 if randf() < 0.3 else m.ANSWER)
+				"tide.gd":
+					if m.hour != m.HOUR: m.turn(1)
+					else: m.raise(1)
+				"ropes.gd":
+					m.pick(0 if randf() < 0.3 else m.ANSWER)
 				"sign.gd":
 					var s: Array = m.solve(m.on)
 					if s: m.press(s[0])
@@ -769,20 +910,16 @@ func _helper() -> void:
 				continue
 			var texts := buttons.map(func(b): return b.text)
 			if "I need to think about it" in texts:
-				var want := {"Who took the Midnight": Story.SUSPECTS.finch.name, "How did": Story.CLUES.timer.name, "What shows": Story.CLUES.footprints.name, "Why did": Story.CLUES.notice.name} if Story.INFO.id == "star" else {"Who took the Clockwork": Story.SUSPECTS.blythe.name, "Lady Blythe was": Story.CLUES.clock.name, "What shows": Story.CLUES.ticket.name, "Why did": Story.CLUES.catalogue.name}
-				var innocent: String = Story.SUSPECTS["zoltan" if Story.INFO.id == "star" else "clara"].name
-				for l in m.find_children("*", "Label", true, false):
-					for k in want:
-						if l.text.begins_with(k):
-							var pick: String = want[k]
-							if k.begins_with("Who took") and not guessed:
-								pick = innocent
-								guessed = true
-							buttons[texts.find(pick)].pressed.emit()
-							break
+				var q: Dictionary = Story.ACCUSE.filter(func(x): return m.find_children("*", "Label", true, false).any(func(l): return l.text == x.q)).front()
+				var from: Dictionary = Story.SUSPECTS if q.kind == "suspect" else Story.CLUES
+				var pick: String = from[q.answer].name
+				if not guessed: # One deliberate mistake.
+					pick = from[q.wrong.keys()[0]].name
+					guessed = true
+				buttons[texts.find(pick)].pressed.emit()
 			elif "Goodbye" in texts:
 				var i := 0
-				while i < texts.size() - 1 and asked.has(texts[i].trim_suffix("  ●")):
+				while i < texts.size() - 1 and asked.has(_with + texts[i].trim_suffix("  ●")):
 					i += 1
-				asked[texts[i].trim_suffix("  ●")] = true
+				asked[_with + texts[i].trim_suffix("  ●")] = true
 				buttons[i].pressed.emit()

@@ -1,7 +1,7 @@
 class_name Story
 ## The case being played. Each file in scripts/cases holds one case's words, clues and logic.
 
-static var BOOKS := {"star": MidnightStar, "nightingale": Nightingale}
+static var BOOKS := {"star": MidnightStar, "nightingale": Nightingale, "gullrock": GullRock}
 
 static var INFO: Dictionary = MidnightStar.INFO
 static var ARRIVE: Dictionary = MidnightStar.ARRIVE

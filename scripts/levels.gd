@@ -10,7 +10,7 @@ static func v(a: Array) -> Vector3:
 	return Vector3(a[0], a[2], -a[1])
 
 ## Every location in every case, by name.
-static var DATA: Dictionary = STAR.merged(TrainLevels.DATA)
+static var DATA: Dictionary = STAR.merged(TrainLevels.DATA).merged(IslandLevels.DATA)
 
 ## Lights: kind, pos, colour, energy, range, then options:
 ##   to (aim), angle, shadow, pw (needs theatre power), pulse, fog (volumetric strength), fog_web (the same in a browser),

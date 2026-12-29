@@ -7,7 +7,7 @@ for f in level actor levels materials; do
 done
 a=(); b=()
 for s in "$@"; do case ${s%%:*} in (street|office) a+=$s;; (*) b+=$s;; esac; done
-[ $#a -gt 0 ] && godot --path . res://tests/shot.tscn -- $out $a > $out/a.log 2>&1 &
-[ $#b -gt 0 ] && godot --path . res://tests/shot.tscn -- $out $b > $out/b.log 2>&1 &
+[ $#a -gt 0 ] && godot --path . --disable-vsync --always-on-top res://tests/shot.tscn -- $out $a > $out/a.log 2>&1 &
+[ $#b -gt 0 ] && godot --path . --disable-vsync --always-on-top res://tests/shot.tscn -- $out $b > $out/b.log 2>&1 &
 wait
 cat $out/*.log | grep -E "ERROR|SCRIPT" | grep -v leaked | sort | uniq -c | head -20

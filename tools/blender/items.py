@@ -3,6 +3,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from nb import *
 import props as P
 import train_shared as T
+import island_shared as I
 reset()
 with group("timer"): P.timer()
 with group("watch"):
@@ -38,4 +39,23 @@ BC.ob.data.transform(Matrix.Rotation(pi, 4, "Z"))   # the lock starts on the far
 with group("photo"):
     P.picture(.24, .3, "d_photo", "walnut", .024); box((.27, .006, .33), (0, .006, -.165), "c_8a7350_90_0", bevel=.002)
     for i, l in enumerate(("Grandpa Elias Lark", "and the Nightingale", "he made, 1898")): text(l, .024, (0, .0102, .05 - i * .045), "c_1a1a3a_60_0", "SpecialElite-Regular", .0004, rot=(90, 0, 180))
+# ---------- The Phantom of Gull Rock ----------
+with group("record"):
+    lathe([(.004, -.002), (.146, -.002), (.15, 0), (.146, .002), (.004, .002)], (0, 0, 0), "bakelite", 80, rot=(90, 0, 0))
+    for s in (-1, 1):
+        for k in range(9): lathe([(.058 + k * .0095, .0021), (.0595 + k * .0095, .0029), (.061 + k * .0095, .0021)], (0, 0, 0), "c_16161a_22_0", 72, rot=(s * 90, 0, 0))
+        T.disc(.049, (0, -s * .0032, 0), "d_recordlabel" if s < 0 else "c_a03028_60_0", rot=(90, 0, 0 if s > 0 else 180))
+    text("THE MERRY", .013, (0, -.0036, .014), "c_e8d8a8_60_0", "Limelight-Regular", .0003); text("SAILORS", .013, (0, -.0036, -.002), "c_e8d8a8_60_0", "Limelight-Regular", .0003); text("SIDE A", .008, (0, -.0036, -.024), "c_e8d8a8_60_0", "QuillSans", .0003)
+with group("binoculars"):
+    for s in (-1, 1):
+        lathe([(.02, .075), (.024, .07), (.024, .045), (.019, .04), (.022, .0), (.031, -.03), (.033, -.07), (.0, -.071)], (s * .036, 0, 0), "bakelite", 40, rot=(-90, 0, 0)); lathe([(.031, -.066), (.0345, -.066), (.0345, -.06), (.031, -.06)], (s * .036, 0, 0), "brass", 40, rot=(-90, 0, 0)); lathe([(0, .074), (.0195, .074), (.0195, .0755), (0, .0755)], (s * .036, 0, 0), "glass_black", 32, rot=(-90, 0, 0))
+        cyl(.029, .0012, (s * .036, -.0712, 0), "c_e8dcb0_90_0", rot=(90, 0, 0), seg=40); text("NEW!", .017, (s * .036, -.0726, .004), "c_a02018_60_0", "Limelight-Regular", .0002); text("PEEL OFF", .0075, (s * .036, -.0726, -.011), "c_2a1a10_60_0", "QuillSans", .0002)
+    box((.05, .05, .012), (0, 0, -.006), "bakelite", bevel=.004); box((.045, .012, .01), (0, .05, -.005), "bakelite", bevel=.003); cyl(.011, .034, (0, .008, 0), "brass", rot=(-90, 0, 0), seg=24)
+with group("bell"):
+    I.bell()
+    for l, a in (("REAL GOLD SOLD 1849", 0), ("NELL CRANE", 180)):   # scratched round the inside of the rim, to be read from below
+        for k, ch in enumerate(l):
+            t = math.radians(a + (k - (len(l) - 1) / 2) * 11.5)
+            if ch != " ": text(ch, .029, (.108 * sin(t), -.108 * cos(t), -.262), "c_f6e6ba_60_0", "SpecialElite-Regular", .0006, rot=(205, 0, math.degrees(t)))
+bpy.data.objects["binoculars"].data.transform(Matrix.Rotation(pi / 2, 4, "X"))   # standing up, with the big ends hidden underneath
 export("items")
