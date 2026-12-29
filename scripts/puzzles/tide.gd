@@ -99,12 +99,21 @@ func _y(metres: float) -> float:
 	return 250.0 - metres * 42.0
 
 
+static func surface(y: float, t: float) -> PackedVector2Array:
+	var top := PackedVector2Array()
+	for i in 46:
+		top.append(Vector2(i * 20, y + 3.5 * sin(t * 1.8 + i * 0.7)))
+	return top
+
+
+static func sea(top: PackedVector2Array) -> PackedVector2Array:
+	return top + PackedVector2Array([Vector2(900, 270), Vector2(0, 270)])
+
+
 func _draw_view() -> void:
 	var s := _view.size
 	_view.draw_rect(Rect2(Vector2.ZERO, s), Color(0.13, 0.17, 0.27))
 	_view.draw_circle(Vector2(760, 45), 24, Color(0.75, 0.78, 0.8))
-	var sand := Color(0.76, 0.65, 0.45)
-	_view.draw_colored_polygon([Vector2(0, 270), Vector2(0, _y(5.5)), Vector2(150, _y(5.4)), Vector2(210, _y(SAND)), Vector2(620, _y(SAND)), Vector2(900, _y(0.1)), Vector2(900, 270)], sand)
 	var f := Vector2(420, _y(SAND)) # Somebody with binoculars.
 	var ink := Color(0.07, 0.07, 0.1)
 	_view.draw_line(f, f + Vector2(8, -30), ink, 7)
@@ -113,19 +122,11 @@ func _draw_view() -> void:
 	_view.draw_circle(f + Vector2(8, -72), 10, ink)
 	_view.draw_line(f + Vector2(8, -52), f + Vector2(26, -70), ink, 5)
 	_view.draw_line(f + Vector2(14, -73), f + Vector2(30, -73), ink, 7)
-	var top := PackedVector2Array()
-	for i in 46:
-		top.append(Vector2(i * 20, _y(_shown) + 3.5 * sin(_t * 1.8 + i * 0.7)))
-	var sea := top.duplicate()
-	sea.append_array([Vector2(900, 270), Vector2(0, 270)])
-	# Only the part to the right of the shore is wet.
-	for i in 45:
-		for q in [i]:
-			var x: float = q * 20.0
-			var ground := _y(5.4) if x < 150 else (lerpf(_y(5.4), _y(SAND), clampf((x - 150) / 60.0, 0, 1)) if x < 620 else lerpf(_y(SAND), _y(0.1), (x - 620) / 280.0))
-			if ground > top[i].y:
-				_view.draw_colored_polygon([top[i], top[i + 1], Vector2(x + 20, maxf(ground, top[i].y + 1)), Vector2(x, maxf(ground, top[i].y + 1))], Color(0.16, 0.42, 0.55, 0.72))
-				_view.draw_line(top[i], top[i + 1], Color(0.8, 0.9, 0.95, 0.8), 3)
+	var top := surface(_y(_shown), _t)
+	_view.draw_colored_polygon(sea(top), Color(0.16, 0.42, 0.55, 0.72))
+	_view.draw_polyline(top, Color(0.8, 0.9, 0.95, 0.8), 3)
+	# The sand goes over the sea, which makes the shoreline.
+	_view.draw_colored_polygon([Vector2(0, 270), Vector2(0, _y(5.5)), Vector2(150, _y(5.4)), Vector2(210, _y(SAND)), Vector2(620, _y(SAND)), Vector2(900, _y(0.1)), Vector2(900, 270)], Color(0.76, 0.65, 0.45))
 	for m in range(0, 6):
 		_view.draw_line(Vector2(868, _y(m)), Vector2(886, _y(m)), Kit.CREAM, 2)
 		Kit.words(_view, "m%d" % m, "%d m" % m, Vector2(840, _y(m)), 50, 17, Kit.CREAM)

@@ -190,6 +190,11 @@ func _island_puzzles() -> void:
 	var tide = load("res://scripts/puzzles/tide.gd")
 	ok(tide.tide_at(tide.HOUR) > tide.SAND, "the beach is under water at the hour in question")
 	ok(tide.tide_at(tide.HOUR) in tide.heights(), "and the sea can be set to that height")
+	var drawn := true
+	for h in range(5, 48): # Tenths of a metre, with the waves at different moments.
+		for t in 10:
+			drawn = drawn and not Geometry2D.triangulate_polygon(tide.sea(tide.surface(250.0 - h * 4.2, t * 0.35))).is_empty()
+	ok(drawn, "the sea can be drawn at every height")
 	var ropes = load("res://scripts/puzzles/ropes.gd")
 	for k in ropes.PATHS[0].size():
 		var cols: Array = ropes.PATHS.map(func(q): return q[k])
